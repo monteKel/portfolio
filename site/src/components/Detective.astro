@@ -24,6 +24,18 @@ const introSegs = split(d.intro);
           <>{s.gap && ' '}<span class="rd__w">{s.chars.map((c) => <span class="rd__c">{c}</span>)}</span></>
         ))}</span></p>
         {d.langNote && <p class="small det__lang" data-det-langnote hidden>{d.langNote}</p>}
+        {/* regras fora da TV: a tela fica só com o caso e o jogo */}
+        <div class="det-feature__rules" id="det-rules" data-det-rules tabindex="-1">
+          <p class="det__h">{d.howTitle}</p>
+          <ol class="det__steps">
+            {d.steps.map((s) => <li>{s}</li>)}
+          </ol>
+          <p class="det__h">{d.answersTitle}</p>
+          <ul class="det__answers">
+            {d.answers.map((a, i) => <li><span class={`det__ans det__ans--${tone[i]}`}>{a.label}</span> {a.text}</li>)}
+          </ul>
+          <p class="det__note">{d.note}</p>
+        </div>
         <dl class="det-feature__specs">
           {d.specs.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}
         </dl>
@@ -66,15 +78,6 @@ const introSegs = split(d.intro);
                           <p class="det__situation" data-det-situation lang="pt-BR"></p>
                         </div>
                         <div class="det__intro" data-det-intro>
-                          <p class="det__h">{d.howTitle}</p>
-                          <ol class="det__steps">
-                            {d.steps.map((s) => <li>{s}</li>)}
-                          </ol>
-                          <p class="det__h">{d.answersTitle}</p>
-                          <ul class="det__answers">
-                            {d.answers.map((a, i) => <li><span class={`det__ans det__ans--${tone[i]}`}>{a.label}</span> {a.text}</li>)}
-                          </ul>
-                          <p class="det__note">{d.note}</p>
                           <button type="button" class="btn btn--primary det__start" data-det-start data-resume={d.resume} disabled>{d.play}</button>
                         </div>
                         <div class="det__log" data-det-log role="log" aria-live="polite" data-lenis-prevent hidden></div>
@@ -97,7 +100,7 @@ const introSegs = split(d.intro);
                         </form>
                         <div class="det__tools" data-det-tools hidden>
                           <span class="det__count" data-det-count></span>
-                          <button type="button" class="btn" data-det-rules-btn aria-expanded="false">{d.rules}</button>
+                          <button type="button" class="btn" data-det-rules-btn aria-controls="det-rules">{d.rules}</button>
                           <button type="button" class="btn" data-det-rank-btn></button>
                           <button type="button" class="btn" data-det-quit></button>
                         </div>
@@ -127,6 +130,7 @@ const introSegs = split(d.intro);
                   <span class="tv__roll" aria-hidden="true"></span>
                   <canvas class="tv__static" data-tv-static aria-hidden="true"></canvas>
                   <p class="tv__osd" data-tv-osd aria-hidden="true">CH 1</p>
+                  <span class="tv__more" data-tv-more aria-hidden="true"><span>▼</span></span>
                 </div>
               </div>
               <div class="tv__panel">

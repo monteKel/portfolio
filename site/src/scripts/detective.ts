@@ -389,10 +389,9 @@ export function mountDetective(root: HTMLElement, lang: Lang): void {
     if (!playing) renderReveal(s);
   };
 
-  // tela de regras: aparece antes de jogar; no jogo, abre e fecha pelo botão "regras"
+  // botão de começar: aparece antes de jogar, some no jogo (as regras ficam fora da TV)
   const showRules = (show: boolean) => {
     el.intro.hidden = !show;
-    el.rulesBtn.setAttribute('aria-expanded', String(show));
   };
   const showJoin = () => {
     showRules(false);
@@ -406,7 +405,17 @@ export function mountDetective(root: HTMLElement, lang: Lang): void {
     el.start.hidden = true;
     showJoin();
   });
-  el.rulesBtn.addEventListener('click', () => showRules(el.intro.hidden !== false));
+  // "regras": leva até as regras ao lado da TV (no celular, acima dela) e acende o bloco
+  const rulesBlock = root.closest('.pane')?.querySelector<HTMLElement>('[data-det-rules]') ?? null;
+  el.rulesBtn.addEventListener('click', () => {
+    if (!rulesBlock) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    rulesBlock.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+    rulesBlock.focus({ preventScroll: true });
+    rulesBlock.classList.remove('is-flash');
+    void rulesBlock.offsetWidth;
+    rulesBlock.classList.add('is-flash');
+  });
 
   const refresh = async () => {
     if (!token) return;

@@ -25,6 +25,7 @@ export function mountTv(tv: HTMLElement, reduced: boolean): void {
       t.tabIndex = k === i ? 0 : -1;
     });
     panels.forEach((p, k) => (p.hidden = k !== i));
+    requestAnimationFrame(() => updateMore());
     knob?.style.setProperty('--turn', `${i * 70}deg`);
     flashOsd();
     if (!reduced && !still()) snow(340);
@@ -124,17 +125,54 @@ export function mountTv(tv: HTMLElement, reduced: boolean): void {
   document.addEventListener('visibilitychange', wakeNoise);
   document.addEventListener('kel:motion', wakeNoise);
 
-  // jogo aberto no terminal: o canal rola até ele (a tela tem tamanho fixo)
+  // ---------- rolagem dentro da tela (tamanho fixo) ----------
+  // 1) aviso "▼" piscando embaixo enquanto tem mais conteúdo; clicar desce
+  // 2) a tela acompanha sozinha: no jogo do detetive, desce até a pergunta/resposta nova e o campo;
+  //    no terminal, até o jogo que abriu e até a última linha
+  const screen = tv.querySelector<HTMLElement>('[data-tv-screen]');
+  const more = tv.querySelector<HTMLElement>('[data-tv-more]');
+  const smooth = () => (reduced || still() ? 'auto' : 'smooth') as ScrollBehavior;
+  const updateMore = () => {
+    const ch = panels[current];
+    if (!ch || !screen) return;
+    const left = ch.scrollHeight - ch.scrollTop - ch.clientHeight;
+    screen.classList.toggle('has-more', left > 12);
+  };
+  const toBottom = (ch: HTMLElement) => {
+    ch.scrollTo({ top: ch.scrollHeight, behavior: smooth() });
+  };
+  panels.forEach((ch) => ch.addEventListener('scroll', updateMore, { passive: true }));
+  new ResizeObserver(updateMore).observe(screen ?? tv);
+  more?.addEventListener('click', () => {
+    const ch = panels[current];
+    if (ch) ch.scrollBy({ top: ch.clientHeight * 0.75, behavior: smooth() });
+  });
+  // canal 1: depois que o jogador começa, cada mudança (formulário, pergunta nova, resultado)
+  // leva a tela até o fim, como num chat
+  const detCh = panels[0];
+  if (detCh) {
+    let following = false;
+    detCh.querySelector('[data-det-start]')?.addEventListener('click', () => (following = true));
+    new MutationObserver(() => {
+      const playing = detCh.querySelector<HTMLElement>('[data-det-play]');
+      if (playing && !playing.hidden) following = true;
+      if (following && current === 0) requestAnimationFrame(() => toBottom(detCh));
+      requestAnimationFrame(updateMore);
+    }).observe(detCh, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'], characterData: true });
+  }
+  // canal 2: jogo que abriu vem para a tela; linha nova do terminal fica à vista
   const gamesCh = panels[1];
   if (gamesCh) {
     new MutationObserver(() => {
       const game = gamesCh.querySelector<HTMLElement>('.mc');
       if (game && !game.dataset['seen']) {
         game.dataset['seen'] = '1';
-        gamesCh.scrollTop = Math.max(0, game.offsetTop - 12);
-      }
+        gamesCh.scrollTo({ top: Math.max(0, game.offsetTop - 12), behavior: smooth() });
+      } else if (!game && current === 1) requestAnimationFrame(() => toBottom(gamesCh));
+      requestAnimationFrame(updateMore);
     }).observe(gamesCh, { childList: true, subtree: true });
   }
+  requestAnimationFrame(updateMore);
 
   if (reduced) return; // de frente, sem inclinar nem ligar a tela
 
