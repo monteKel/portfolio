@@ -21,13 +21,13 @@ export function mountRedact(els: HTMLElement[], trigger: HTMLElement): void {
     shown = n;
     // as últimas letras reveladas acendem na cor do disco
     front.forEach((c) => c.classList.remove('is-f'));
-    front = n > 0 && n < chars.length ? chars.slice(Math.max(0, n - 3), n) : [];
+    front = n > 0 && n < chars.length ? chars.slice(Math.max(0, n - 6), n) : [];
     front.forEach((c) => c.classList.add('is-f'));
   };
   ScrollTrigger.create({
     trigger,
-    start: 'top 82%',
-    end: 'top 22%',
+    start: 'top 95%',
+    end: 'top 12%',
     refreshPriority: -1,
     onUpdate: (s) => set(Math.round(s.progress * chars.length)),
     onLeave: () => set(chars.length),

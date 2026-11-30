@@ -28,13 +28,19 @@ const introSegs = split(d.intro);
         <div class="det-feature__rules" id="det-rules" data-det-rules tabindex="-1">
           <p class="det__h">{d.howTitle}</p>
           <ol class="det__steps">
-            {d.steps.map((s) => <li>{s}</li>)}
+            {d.steps.map((s) => <li data-redact><span class="sr">{s}</span><span class="rd" aria-hidden="true">{split(s).map((g) => (
+            <>{g.gap && ' '}<span class="rd__w">{g.chars.map((c) => <span class="rd__c">{c}</span>)}</span></>
+          ))}</span></li>)}
           </ol>
           <p class="det__h">{d.answersTitle}</p>
           <ul class="det__answers">
-            {d.answers.map((a, i) => <li><span class={`det__ans det__ans--${tone[i]}`}>{a.label}</span> {a.text}</li>)}
+            {d.answers.map((a, i) => <li><span class={`det__ans det__ans--${tone[i]}`}>{a.label}</span> <span data-redact><span class="sr">{a.text}</span><span class="rd" aria-hidden="true">{split(a.text).map((g) => (
+            <>{g.gap && ' '}<span class="rd__w">{g.chars.map((c) => <span class="rd__c">{c}</span>)}</span></>
+          ))}</span></span></li>)}
           </ul>
-          <p class="det__note">{d.note}</p>
+          <p class="det__note" data-redact><span class="sr">{d.note}</span><span class="rd" aria-hidden="true">{split(d.note).map((g) => (
+            <>{g.gap && ' '}<span class="rd__w">{g.chars.map((c) => <span class="rd__c">{c}</span>)}</span></>
+          ))}</span></p>
         </div>
         <dl class="det-feature__specs">
           {d.specs.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}

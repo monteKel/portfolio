@@ -2557,6 +2557,17 @@ html.lang-ask .gate {
   max-width: 50ch;
   color: var(--ink);
 }
+/* letras que entortam com o scroll (scripts/bend.ts) */
+.bend__w {
+  display: inline-block;
+  white-space: nowrap;
+}
+.bend__c {
+  display: inline-block;
+  transform-origin: 50% 70%;
+  will-change: transform;
+}
+
 /* texto censurado (scripts/redact.ts): letra transparente no lugar + ponto ou traço por cima */
 .rd__w {
   display: inline-block;
@@ -2577,7 +2588,7 @@ html.lang-ask .gate {
   top: 52%;
   height: 0.12em;
   min-height: 2px;
-  background: #4a4a4a;
+  background: #5c5c5c;
 }
 .rd__c.is-m.is-dot::after {
   left: 50%;

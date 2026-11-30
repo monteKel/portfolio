@@ -13,6 +13,7 @@ import { mountOrbit } from './orbit/orbit';
 import { mountPortrait } from './portrait';
 import { mountRedact } from './redact';
 import { mountTv } from './tv';
+import { mountBend, splitLetters } from './bend';
 import type { Lang } from './games/kit';
 
 gsap.registerPlugin(ScrollTrigger, ScrambleTextPlugin);
@@ -34,58 +35,12 @@ export function start(): void {
 
   document.documentElement.classList.add('js');
 
-  // ---------- trava depois da chegada ----------
-  // Depois que a queda termina, subir para no topo dos painéis. Só volta para a animação
-  // se você já estiver parado ali e fizer um NOVO movimento para cima.
-  let lockOn = false;
-  let edgeArmed = false;
-  let edgeTimer = 0;
-  let lastInput = 0;
-  const lockEdge = () => (stagePin ? stagePin.end : 0);
-  const atEdge = (y: number) => y <= lockEdge() + 2;
-  function armWhenStill() {
-    // arma a destrava quando o gesto termina parado na borda
-    clearTimeout(edgeTimer);
-    edgeTimer = window.setTimeout(() => {
-      if (lockOn && atEdge(lenis ? lenis.scroll : window.scrollY)) edgeArmed = true;
-    }, 280);
-  }
-  /** decide um movimento para cima; true = deixa passar, false = bloqueia */
-  function lockAllowsUp(y: number, newGesture: boolean): boolean {
-    if (!lockOn || !atEdge(y)) return true;
-    if (edgeArmed && newGesture) {
-      lockOn = false;
-      edgeArmed = false;
-      return true;
-    }
-    armWhenStill();
-    return false;
-  }
-
   // ---------- scroll suave ----------
   let lenis: Lenis | null = null;
   if (!reduced) {
     lenis = new Lenis({
       lerp: 0.1,
       autoRaf: false,
-      virtualScroll: (data) => {
-        if (!lockOn || !lenis || data.deltaY >= 0) return true;
-        const now = performance.now();
-        const newGesture = now - lastInput > 280;
-        lastInput = now;
-        if (!lockAllowsUp(lenis.scroll, newGesture)) {
-          if (data.event.cancelable) data.event.preventDefault();
-          return false;
-        }
-        if (!lockOn) return true;
-        // ainda acima da borda: o alvo nunca passa dela
-        const room = lockEdge() - lenis.targetScroll;
-        if (data.deltaY < room) {
-          data.deltaY = room;
-          armWhenStill();
-        }
-        return true;
-      },
     });
     lenis.on('scroll', ScrollTrigger.update);
     gsap.ticker.add((time) => lenis?.raf(time * 1000));
@@ -121,10 +76,7 @@ export function start(): void {
     const target = document.getElementById(id);
     if (!target) return;
     onNavigate(id);
-    if (id === 'home') {
-      lockOn = false; // pedido explícito de voltar ao topo
-      scrollToY(0);
-    }
+    if (id === 'home') scrollToY(0);
     else if (stagePin && arrive?.contains(target)) {
       // painéis da chegada: vai até o fim da queda (tudo já em escala 1) e depois até o painel
       scrollToY(stagePin.end + Math.max(0, target.offsetTop - 72));
@@ -150,45 +102,6 @@ export function start(): void {
     });
   });
 
-  // trava também no teclado e no toque
-  window.addEventListener('keydown', (e) => {
-    if (!lockOn) return;
-    if ((e.target as HTMLElement).closest('input, textarea, select, .mc')) return;
-    if (e.key === 'Home') {
-      lockOn = false;
-      return;
-    }
-    if (e.key === 'ArrowUp' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) {
-      const now = performance.now();
-      const newGesture = !e.repeat && now - lastInput > 280;
-      lastInput = now;
-      if (!lockAllowsUp(lenis ? lenis.scroll : window.scrollY, newGesture)) e.preventDefault();
-    }
-  });
-  let touchY = 0;
-  let touchNew = false;
-  window.addEventListener('touchstart', (e) => {
-    touchY = e.touches[0]?.clientY ?? 0;
-    touchNew = true;
-  }, { passive: true });
-  window.addEventListener('touchmove', (e) => {
-    if (!lockOn) return;
-    const dy = (e.touches[0]?.clientY ?? 0) - touchY; // > 0: dedo descendo = página subindo
-    if (dy > 4) {
-      if (!lockAllowsUp(window.scrollY, touchNew) && e.cancelable) e.preventDefault();
-      touchNew = false;
-    }
-  }, { passive: false });
-  window.addEventListener('touchend', () => lockOn && atEdge(window.scrollY) && armWhenStill(), { passive: true });
-  // inércia do toque (ou qualquer outro caminho) passando da borda: volta para ela
-  window.addEventListener('scroll', () => {
-    if (lockOn && window.scrollY < lockEdge() - 2) {
-      if (lenis) lenis.scrollTo(lockEdge(), { immediate: true, force: true });
-      else window.scrollTo(0, lockEdge());
-      armWhenStill();
-    }
-  }, { passive: true });
-
   // ---------- hover: caracteres embaralham e assentam ----------
   $$('[data-scramble]').forEach((el) => {
     const text = el.textContent ?? '';
@@ -199,6 +112,11 @@ export function start(): void {
     el.addEventListener('focus', run);
   });
 
+  // ---------- títulos que entortam com a velocidade do scroll ----------
+  const bender = mountBend(() => lenis?.velocity ?? 0, reduced);
+  const detHead = $('.det-feature__headline');
+  if (detHead) bender.add($$('.rd__c', detHead));
+
   // ---------- hero: entrada ----------
   const heroName = $('[data-hero-name]');
   if (heroName && !reduced) {
@@ -206,7 +124,13 @@ export function start(): void {
     gsap.fromTo(
       heroName,
       { scrambleText: { text: text.replace(/\S/g, '#'), chars: SCRAMBLE } },
-      { duration: 1.8, delay: 0.4, scrambleText: { text, chars: SCRAMBLE, revealDelay: 0.4, speed: 0.5 } },
+      {
+        duration: 1.8,
+        delay: 0.4,
+        scrambleText: { text, chars: SCRAMBLE, revealDelay: 0.4, speed: 0.5 },
+        // nome assentado: vira letras soltas para entortar no scroll
+        onComplete: () => bender.add(splitLetters(heroName)),
+      },
     );
     gsap.from('[data-hero-fade]', { opacity: 0, y: 12, duration: 0.8, delay: 1.6, stagger: 0.15, ease: 'power2.out' });
   }
@@ -279,8 +203,6 @@ export function start(): void {
       orbit = false;
     } else if (!orbit) {
       orbit = true;
-      lockOn = true;
-      edgeArmed = false;
       landing();
       bhApi.setParams({ zoom: L.bgZoom, cx: L.bgCx, cy: L.bgCy, fps: 24, mode: 1 });
       bhWrap.style.transition = 'opacity 0.9s ease';
