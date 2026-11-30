@@ -178,8 +178,115 @@ export interface Camera {
   mx?: number;
   my?: number;
   mouseK?: number;
-  /** há a camada 3D low poly por baixo: disco ASCII fica esparso e caracteres orbitam em volta */
-  lowpoly?: boolean;
+  /** mapa de raios (buraco em 3D de verdade): onde cada célula cai no disco ou na sombra */
+  rt?: RayMap | null;
+}
+
+// ---------- buraco em 3D: raios de luz curvados pela gravidade, um por célula ----------
+// Em vez do disco achatado + halo aproximado, cada célula lança um raio (câmera ortográfica,
+// como a grade) e a gravidade de Schwarzschild curva o caminho. Guarda onde o raio atravessa o
+// disco (até 2 vezes: imagem direta e a que dá a volta por cima/por baixo da sombra) ou se cai
+// no horizonte. A textura do disco (gas) continua a mesma, só que lida nesses pontos: o ASCII
+// passa a desenhar a forma real de um buraco negro.
+const RS = 2.598 / R0; // unidades de Schwarzschild por unidade de Y (sombra = parâmetro crítico)
+// borda interna do disco no 3D: a órbita estável mais interna (3 raios de Schwarzschild); assim o
+// arco do disco abraça a sombra, como nas simulações
+const RT_IN = 3.0 / RS;
+
+export interface RayMap {
+  key: string;
+  /** 1 = o raio caiu no horizonte (sombra) */
+  cap: Uint8Array;
+  /** cruzamentos com o disco guardados (0 a 2) */
+  hits: Uint8Array;
+  /** por cruzamento: raio no disco (unid. Y), ângulo (convenção do gas) e brilho relativístico */
+  r: Float32Array;
+  p: Float32Array;
+  g: Float32Array;
+}
+
+export function traceMap(gr: Grid, zoom: number, cx: number, cy: number, inc: number, old?: RayMap | null): RayMap {
+  const n = gr.out.length;
+  const m: RayMap =
+    old && old.cap.length === n
+      ? old
+      : { key: '', cap: new Uint8Array(n), hits: new Uint8Array(n), r: new Float32Array(n * 2), p: new Float32Array(n * 2), g: new Float32Array(n * 2) };
+  m.cap.fill(0);
+  m.hits.fill(0);
+  const el = Math.PI / 2 - inc;
+  const se = Math.sin(el);
+  const ce = Math.cos(el);
+  const cT = Math.cos(TILT);
+  const sT = Math.sin(TILT);
+  const uMax = R_OUT * 1.25 * RS;
+  const vMax = R_OUT * 0.66 * RS;
+  const rIn = RT_IN * 0.9 * RS;
+  const rOut = R_OUT * 1.05 * RS;
+  const D = 40;
+  for (let k = 0; k < n; k++) {
+    const x = (gr.X[k]! - cx) / zoom;
+    const y = (gr.Y[k]! - cy) / zoom;
+    const u = (x * cT + y * sT) * RS;
+    const v = (-x * sT + y * cT) * RS;
+    if (Math.abs(u) > uMax || Math.abs(v) > vMax) continue;
+    // origem no plano da imagem; direção = para onde a câmera olha
+    // fwd = (0, -se, ce); up = (0, ce, se); right = (1, 0, 0)
+    let px = u;
+    let py = D * se - v * ce;
+    let pz = -D * ce - v * se;
+    let vx = 0;
+    let vy = -se;
+    let vz = ce;
+    const hx = py * vz - pz * vy;
+    const hy = pz * vx - px * vz;
+    const hz = px * vy - py * vx;
+    const h2 = hx * hx + hy * hy + hz * hz;
+    let hits = 0;
+    for (let i = 0; i < 160; i++) {
+      const r2 = px * px + py * py + pz * pz;
+      const r = Math.sqrt(r2);
+      if (r < 1) {
+        m.cap[k] = 1;
+        break;
+      }
+      if (r > D + 2 && px * vx + py * vy + pz * vz > 0) break;
+      const dt = Math.min(2, Math.max(0.04, 0.1 * r));
+      const a = (-1.5 * h2) / (r2 * r2 * r);
+      vx += a * px * dt;
+      vy += a * py * dt;
+      vz += a * pz * dt;
+      const ox = px;
+      const oy = py;
+      const oz = pz;
+      px += vx * dt;
+      py += vy * dt;
+      pz += vz * dt;
+      if (oy * py < 0) {
+        const f = oy / (oy - py);
+        const qx = ox + (px - ox) * f;
+        const qz = oz + (pz - oz) * f;
+        const rc = Math.hypot(qx, qz);
+        if (rc > rIn && rc < rOut) {
+          // Doppler + desvio gravitacional: o lado que vem na sua direção brilha mais
+          const vl = Math.hypot(vx, vy, vz) || 1;
+          const vo = Math.sqrt(0.5 / rc);
+          const dx = -qz / rc;
+          const dz = qx / rc;
+          const cosA = -(dx * vx + dz * vz) / vl;
+          const gam = 1 / Math.sqrt(1 - vo * vo);
+          const gfac = (1 / (gam * (1 - vo * cosA))) * Math.sqrt(Math.max(0, 1 - 1 / rc));
+          const o = k * 2 + hits;
+          m.r[o] = rc / RS;
+          m.p[o] = Math.atan2(-qz, qx); // ângulo como no modelo achatado: frente = +
+          m.g[o] = Math.pow(gfac, 1.25);
+          hits++;
+          if (hits === 2) break;
+        }
+      }
+    }
+    m.hits[k] = hits;
+  }
+  return m;
 }
 
 /** valores de câmera e da animação inicial, iguais aos do frame() (a camada 3D usa os mesmos) */
@@ -275,7 +382,8 @@ export function frame(t: number, g: Grid, cam: Camera, pulses: readonly Pulse[] 
   const sinT = Math.sin(TILT);
   const cosT = Math.cos(TILT);
 
-  const sparse = !!cam.lowpoly;
+  const rt = cam.rt ?? null;
+  const { cols, rows, halfW } = g;
   const mk = cam.mouseK ?? 0;
   const mx = cam.mx ?? 0;
   const my = cam.my ?? 0;
@@ -332,13 +440,47 @@ export function frame(t: number, g: Grid, cam: Camera, pulses: readonly Pulse[] 
         const aura = auraK * Math.pow(Math.exp(-Math.max(r - R0, 0) / reach), 1.6) * (1 - 0.3 * diskOn);
 
         // 3. o disco abre para os lados e acende
-        disk = accretionDisk(x, y, t, w, inc);
-        u = D_U;
-        const v = D_V;
-        phase = D_PHASE;
-        lr = D_LR;
-        disk *= diskFade * smooth((span - Math.abs(u)) / (0.6 * R0));
-        const halo = lensedHalo(r, ang, t, w) * haloFade;
+        let halo = 0;
+        let v = 0;
+        let shadow = inside;
+        if (rt) {
+          // buraco em 3D: lê a textura do disco onde o raio desta célula cruzou o disco
+          // (célula vizinha quando a lente do cursor desloca a amostra)
+          let kk = k;
+          if (mk > 0.01 && md2 < 0.4) {
+            const ii = Math.min(cols - 1, Math.max(0, Math.round((Xk / halfW + 1) * (cols / 2) - 0.5)));
+            const jj = Math.min(rows - 1, Math.max(0, Math.round((Yk + 1) * (rows / 2) - 0.5)));
+            kk = jj * cols + ii;
+          }
+          shadow = rt.cap[kk] === 1;
+          const nh = rt.hits[kk]!;
+          for (let h = 0; h < nh; h++) {
+            const rho = rt.r[kk * 2 + h]!;
+            const phi = rt.p[kk * 2 + h]!;
+            gas(phi, rho, t, w);
+            const edge = smooth((rho - RT_IN) / (0.15 * R0)) * smooth((R_OUT - rho) / (0.25 * R0));
+            const hu = rho * Math.cos(phi);
+            let dh = 1.9 * edge * G_STREAK * Math.pow(RT_IN / Math.max(rho, 1e-5), 1.5) * rt.g[kk * 2 + h]!;
+            dh *= diskFade * smooth((span - Math.abs(hu)) / (0.6 * R0));
+            // a imagem que dá a volta (segunda) é mais fraca
+            if (h === 1) dh *= 0.8;
+            if (dh > disk) {
+              disk = dh;
+              u = hu;
+              phase = G_PHASE;
+              lr = G_LR;
+            }
+          }
+          v = 1;
+        } else {
+          disk = accretionDisk(x, y, t, w, inc);
+          u = D_U;
+          v = D_V;
+          phase = D_PHASE;
+          lr = D_LR;
+          disk *= diskFade * smooth((span - Math.abs(u)) / (0.6 * R0));
+          halo = lensedHalo(r, ang, t, w) * haloFade;
+        }
 
         // mistura "screen" para brilho, halo e disco se fundirem
         let soft = 1 - (1 - clip01(aura * 0.55)) * (1 - clip01(halo));
@@ -346,9 +488,14 @@ export function frame(t: number, g: Grid, cam: Camera, pulses: readonly Pulse[] 
         heat = Math.max(ring * ringGain, soft, shock);
         heat *= 1 + 1.4 * flash;
 
-        const frontSide = v > 0;
-        if (inside && !frontSide) heat = 0; // a sombra esconde o lado de trás
-        if (inside && frontSide) heat = disk > 0.2 ? disk : 0;
+        if (rt) {
+          // dentro da sombra só aparece o disco que passa na frente dela
+          if (shadow) heat = disk > 0.2 ? disk * (1 + 1.4 * flash) : 0;
+        } else {
+          const frontSide = v > 0;
+          if (inside && !frontSide) heat = 0; // a sombra esconde o lado de trás
+          if (inside && frontSide) heat = disk > 0.2 ? disk : 0;
+        }
 
         isRing = ring > aura * 0.8 && ring > disk && ring > halo && ring > 0.25;
         if (!(disk >= halo && disk > 0.25)) disk = 0; // daqui pra frente: só "é célula de disco?"
@@ -357,9 +504,6 @@ export function frame(t: number, g: Grid, cam: Camera, pulses: readonly Pulse[] 
       }
     }
 
-    // com a camada 3D por baixo: só parte das células do disco/brilho vira caractere (a geometria
-    // aparece entre eles); o anel de fótons e a onda de choque continuam inteiros
-    if (heat > 0.07 && sparse && !isRing && rk > 0.2 + 0.2 * flash) heat = 0;
     if (heat > 0.07) {
       let level = Math.floor(heat * 3.6);
       if (level > 3) level = 3;
@@ -426,7 +570,7 @@ export function frame(t: number, g: Grid, cam: Camera, pulses: readonly Pulse[] 
     out[k] = 0;
   }
 
-  if (sparse) orbiters(t, g, cam, zoom, inc, w, diskOn, flash);
+  if (rt) orbiters(t, g, cam, zoom, inc, w, diskOn, flash);
 }
 
 // ---------- caracteres orbitando em volta do buraco 3D ----------

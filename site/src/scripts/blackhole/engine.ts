@@ -1,6 +1,5 @@
 // Loop de animação compartilhado entre o worker e o modo fallback (thread principal).
-import { camState, FLASH, frame, makeGrid, type Camera, type Grid, type Pulse } from './core';
-import { createLowPoly, type LowPoly } from './lowpoly';
+import { camState, FLASH, frame, makeGrid, traceMap, type Camera, type Grid, type Pulse, type RayMap } from './core';
 import { draw, type AtlasInfo } from './renderer';
 
 type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -8,8 +7,6 @@ type Surface = HTMLCanvasElement | OffscreenCanvas;
 
 export interface EngineInit {
   canvas: Surface;
-  /** canvas da camada 3D low poly (por baixo do ASCII); sem ele ou sem WebGL, só ASCII */
-  gl?: Surface | null;
   atlas: CanvasImageSource;
   info: AtlasInfo;
   width: number; // px CSS
@@ -30,7 +27,7 @@ const raf: (cb: (t: number) => void) => number =
 export class Engine {
   private ctx: Ctx2D;
   private grid!: Grid;
-  private params: Params = { zoom: 1, cx: 0, cy: 0, fps: 30, mode: 0, holeK: 0, lowpoly: false };
+  private params: Params = { zoom: 1, cx: 0, cy: 0, fps: 30, mode: 0, holeK: 0 };
   private modeSince = -1;
   private pulses: Pulse[] = [];
   private lastAmbient = 0;
@@ -41,26 +38,14 @@ export class Engine {
   private start = performance.now();
   private pausedAt = 0;
 
-  private lp: LowPoly | null = null;
+  /** mapa de raios do buraco 3D (refeito quando zoom, centro ou inclinação mudam) */
+  private rt: RayMap | null = null;
 
   constructor(private init: EngineInit) {
     const ctx = init.canvas.getContext('2d', { alpha: true }) as Ctx2D | null;
     if (!ctx) throw new Error('2d context unavailable');
     this.ctx = ctx;
-    if (init.gl) {
-      try {
-        this.lp = createLowPoly(init.gl);
-      } catch {
-        this.lp = null;
-      }
-    }
-    this.params.lowpoly = !!this.lp;
     this.resize(init.width, init.height, init.dpr);
-  }
-
-  /** a camada 3D está ativa */
-  get has3d(): boolean {
-    return !!this.lp;
   }
 
   resize(width: number, height: number, dpr: number): void {
@@ -73,7 +58,7 @@ export class Engine {
     this.init.canvas.width = Math.round(width * dpr);
     this.init.canvas.height = Math.round(height * dpr);
     this.grid = makeGrid(cols, rows, cellW, cellH);
-    this.lp?.resize(width, height, dpr);
+    this.rt = null;
     if (this.init.reducedMotion) this.renderStill();
   }
 
@@ -151,31 +136,18 @@ export class Engine {
       }
       this.pulses = this.pulses.filter((p) => t - p.t0 < 7);
     }
-    frame(t, this.grid, this.params, this.pulses);
-    draw(this.ctx, this.init.atlas, this.init.info, this.grid, this.init.dpr);
-    if (this.lp) {
-      const p = this.params;
-      const c = camState(t, p);
-      const { cellW, cellH } = this.init.info;
-      const g = this.grid;
-      this.lp.render({
-        t,
-        zoom: c.zoom,
-        cx: p.cx,
-        cy: p.cy - c.yShift,
-        inc: c.inc,
-        w: c.w,
-        ringK: c.ringK,
-        diskK: c.diskFade,
-        span: c.span,
-        flash: c.flash,
-        alpha: p.mode === 1 ? (p.holeK ?? 1) : 1,
-        ox: (g.cols * cellW) / 2,
-        oy: (g.rows * cellH) / 2,
-        unit: (g.rows * cellH) / 2,
-        width: this.init.width,
-        height: this.init.height,
-      });
+    // buraco em 3D: refaz o mapa de raios só quando a câmera mudou
+    const p = this.params;
+    const c = camState(t, p);
+    const g = this.grid;
+    // mudança menor que ~1 px não refaz (a grade tem células de vários px)
+    const key = [Math.round(Math.log(c.zoom) / 0.003), Math.round(p.cx / 0.002), Math.round((p.cy - c.yShift) / 0.002), Math.round(c.inc / 0.002), g.cols, g.rows].join('|');
+    if (!this.rt || this.rt.key !== key) {
+      this.rt = traceMap(g, c.zoom, p.cx, p.cy - c.yShift, c.inc, this.rt);
+      this.rt.key = key;
     }
+    p.rt = this.rt;
+    frame(t, g, p, this.pulses);
+    draw(this.ctx, this.init.atlas, this.init.info, g, this.init.dpr);
   }
 }

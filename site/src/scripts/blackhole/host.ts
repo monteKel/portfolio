@@ -21,11 +21,7 @@ function fontPxFor(width: number): number {
   return Math.max(9, Math.min(14, Math.round(width / 150)));
 }
 
-export async function mountBlackHole(
-  canvas: HTMLCanvasElement,
-  glCanvas: HTMLCanvasElement | null,
-  reducedMotion: boolean,
-): Promise<BlackHole> {
+export async function mountBlackHole(canvas: HTMLCanvasElement, reducedMotion: boolean): Promise<BlackHole> {
   const fontPx = fontPxFor(window.innerWidth);
   try {
     await document.fonts.load(`400 ${fontPx}px ${FONT_FAMILY}`);
@@ -50,15 +46,12 @@ export async function mountBlackHole(
   const canWorker = typeof Worker !== 'undefined' && 'transferControlToOffscreen' in canvas;
   let usedWorker = false;
   let transferred = false;
-  let glTransferred = false;
 
   if (canWorker) {
     try {
       const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
       const offscreen = canvas.transferControlToOffscreen();
       transferred = true;
-      const glOff = glCanvas ? glCanvas.transferControlToOffscreen() : null;
-      glTransferred = !!glOff;
       const atlas = await createImageBitmap(atlasCanvas);
       await new Promise<void>((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error('worker timeout')), 4000);
@@ -77,8 +70,8 @@ export async function mountBlackHole(
           reject(new Error('worker failed'));
         };
         worker.postMessage(
-          { type: 'init', canvas: offscreen, gl: glOff, atlas, info, ...size(), dpr, reducedMotion },
-          glOff ? [offscreen, glOff, atlas] : [offscreen, atlas],
+          { type: 'init', canvas: offscreen, atlas, info, ...size(), dpr, reducedMotion },
+          [offscreen, atlas],
         );
       });
       api = {
@@ -101,13 +94,8 @@ export async function mountBlackHole(
       target = canvas.cloneNode(false) as HTMLCanvasElement;
       canvas.replaceWith(target);
     }
-    let glTarget = glCanvas;
-    if (glCanvas && glTransferred) {
-      glTarget = glCanvas.cloneNode(false) as HTMLCanvasElement;
-      glCanvas.replaceWith(glTarget);
-    }
     const { Engine } = await import('./engine');
-    const engine = new Engine({ canvas: target, gl: glTarget, atlas: atlasCanvas, info, ...size(), dpr, reducedMotion });
+    const engine = new Engine({ canvas: target, atlas: atlasCanvas, info, ...size(), dpr, reducedMotion });
     engine.run();
     halfW = engine.halfWidth;
     api = {

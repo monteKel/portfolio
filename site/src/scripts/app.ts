@@ -338,7 +338,7 @@ export function start(): void {
   }
 
   if (canvas && bhWrap) {
-    mountBlackHole(canvas, $<HTMLCanvasElement>('#bh3d'), reduced)
+    mountBlackHole(canvas, reduced)
       .then((bh) => {
         bhApi = bh;
         if (document.documentElement.classList.contains('is-still')) bh.pause(true); // pausa salva

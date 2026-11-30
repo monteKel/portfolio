@@ -7,7 +7,6 @@ type InMsg =
   | {
       type: 'init';
       canvas: OffscreenCanvas;
-      gl: OffscreenCanvas | null;
       atlas: ImageBitmap;
       info: AtlasInfo;
       width: number;
@@ -31,7 +30,7 @@ scope.onmessage = (e: MessageEvent<InMsg>) => {
       case 'init':
         engine = new Engine(msg);
         engine.run();
-        scope.postMessage({ type: 'ready', halfW: engine.halfWidth, has3d: engine.has3d });
+        scope.postMessage({ type: 'ready', halfW: engine.halfWidth });
         break;
       case 'resize':
         engine?.resize(msg.width, msg.height, msg.dpr);
