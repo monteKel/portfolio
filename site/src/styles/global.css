@@ -1145,106 +1145,120 @@ main,
 }
 
 /* ============ TV de tubo (CSS 3D): canal 1 detetive, canal 2 terminal com jogos ============ */
+.tv__defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
 .tv {
+  --d: 19rem; /* profundidade do gabinete */
+  --t: 8rem; /* tubo atrás do gabinete */
+  --screen-h: 27rem; /* tela de tamanho fixo: canais rolam por dentro */
   position: relative;
   max-width: 50rem;
-  /* espaço para a antena */
-  padding-top: 4.5rem;
-  perspective: 1600px;
-  perspective-origin: 50% 30%;
+  padding: 5rem 1rem 2.5rem;
+  perspective: 1700px;
+  perspective-origin: 40% 20%;
 }
-.tv__body {
+.tv__rig {
   --rx: 0deg;
   --ry: 0deg;
-  --d: 70px; /* profundidade do gabinete */
   position: relative;
+  z-index: 1;
   transform-style: preserve-3d;
   transform: rotateX(var(--rx)) rotateY(var(--ry));
-  transition: transform 0.7s cubic-bezier(0.2, 0.75, 0.25, 1);
+  transition: transform 0.8s cubic-bezier(0.2, 0.75, 0.25, 1);
 }
-.tv__antenna {
-  position: absolute;
-  bottom: 100%;
-  left: 58%;
-  width: 0;
-  height: 4.6rem;
-}
-.tv__antenna::before {
-  content: '';
-  position: absolute;
-  bottom: -1px;
-  left: -1.2rem;
-  width: 2.4rem;
-  height: 0.95rem;
-  border: 1px solid #3b362e;
-  border-bottom: 0;
-  border-radius: 2.4rem 2.4rem 0 0;
-  background: #1b1916;
-}
-.tv__antenna span {
-  position: absolute;
-  bottom: 0.7rem;
-  left: -1px;
-  width: 2px;
-  height: 4.6rem;
-  background: linear-gradient(#d8d8d8, #5c5c5c);
-  transform-origin: 50% 100%;
-  transform: rotate(-30deg);
-}
-.tv__antenna span + span {
-  height: 3.9rem;
-  transform: rotate(24deg);
-}
-.tv__antenna span::after {
-  content: '';
-  position: absolute;
-  top: -3px;
-  left: -2px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #cfcfcf;
-}
-.tv__front {
+.tv__box {
   position: relative;
   transform-style: preserve-3d;
+}
+/* frente: moldura grossa de plástico, tela à esquerda, painel de controle à direita */
+.tv__front {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 6.75rem;
+  grid-template-columns: minmax(0, 1fr) 6.5rem;
   gap: 1rem;
-  padding: 1.1rem;
-  border: 1px solid #3b362e;
-  border-radius: 26px;
-  background: linear-gradient(180deg, #1a1815, #0d0c0a);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), inset 0 -2px 0 rgb(0 0 0 / 0.6);
+  padding: 1.15rem;
+  border-radius: 20px;
+  background:
+    radial-gradient(120% 90% at 20% 0%, rgb(255 255 255 / 0.07), transparent 55%),
+    linear-gradient(180deg, #34302a, #221f1b 70%, #1b1916);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.12),
+    inset 2px 0 0 rgb(255 255 255 / 0.05),
+    inset 0 -3px 0 rgb(0 0 0 / 0.45),
+    inset -2px 0 0 rgb(0 0 0 / 0.3);
 }
 .tv__bezel {
   min-width: 0;
-  padding: 0.9rem;
-  border-radius: 30px;
-  background: #080807;
-  box-shadow: inset 0 0 0 1px #2a2723, inset 0 6px 18px rgb(0 0 0 / 0.85);
+  padding: 0.85rem;
+  border-radius: 26px;
+  background: linear-gradient(180deg, #0c0b0a, #151311);
+  /* a tela fica afundada na moldura */
+  box-shadow:
+    inset 0 6px 14px rgb(0 0 0 / 0.9),
+    inset 0 -2px 0 rgb(255 255 255 / 0.06),
+    0 1px 0 rgb(255 255 255 / 0.08);
 }
 .tv__screen {
   position: relative;
-  min-height: 29rem;
+  height: var(--screen-h);
   overflow: hidden;
-  border-radius: 26px / 32px;
-  background: radial-gradient(110% 100% at 50% 45%, #15120d 0%, #070605 62%, #020202 100%);
-  box-shadow: inset 0 0 70px rgb(0 0 0 / 0.95);
-  color: #efe6d6;
-  /* brilho de fósforo */
-  text-shadow: 0 0 7px rgb(255 166 61 / 0.18);
+  border-radius: 34px / 40px;
+  background: radial-gradient(110% 100% at 50% 45%, #1a160f 0%, #0a0806 60%, #030303 100%);
+  box-shadow: inset 0 0 0 2px #050505;
 }
-/* reflexo do vidro curvo */
+/* imagem: lente de barril (olho de peixe leve, filtro SVG) + fonte de tela antiga */
+.tv__picture {
+  position: absolute;
+  inset: 0;
+  filter: url(#tv-bulge);
+  color: #f6e8cf;
+  font-family: var(--mono);
+  font-stretch: 78%;
+  letter-spacing: 0.01em;
+  /* fósforo: brilho + cores levemente desalinhadas, como num tubo */
+  text-shadow:
+    0.05em 0 0 rgb(255 70 40 / 0.3),
+    -0.05em 0 0 rgb(70 170 255 / 0.25),
+    0 0 0.5em rgb(255 166 61 / 0.35);
+}
+.tv__picture :where(*) {
+  font-family: inherit;
+  font-stretch: inherit;
+}
+.tv__ch {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.3rem 1.5rem 1.4rem;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 166 61 / 0.45) transparent;
+}
+.tv__ch[hidden] {
+  display: none;
+}
+/* canal rolável recebe foco pelo teclado (setas rolam o texto) */
+.tv__ch:focus {
+  outline: none;
+}
+.tv__ch:focus-visible {
+  outline: 1px dashed rgb(255 166 61 / 0.7);
+  outline-offset: -8px;
+}
+/* reflexo do vidro curvo e cantos escurecidos do tubo */
 .tv__screen::before {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 6;
   border-radius: inherit;
   background:
-    radial-gradient(60% 38% at 28% 14%, rgb(255 255 255 / 0.07), transparent 70%),
-    radial-gradient(120% 90% at 50% 50%, transparent 58%, rgb(0 0 0 / 0.6) 100%);
+    radial-gradient(70% 45% at 30% 12%, rgb(255 255 255 / 0.09), transparent 70%),
+    radial-gradient(140% 120% at 50% 50%, transparent 52%, rgb(0 0 0 / 0.75) 100%);
+  box-shadow: inset 0 0 50px rgb(0 0 0 / 0.85);
   pointer-events: none;
 }
 /* linhas de varredura */
@@ -1252,26 +1266,56 @@ main,
   content: '';
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 5;
   border-radius: inherit;
-  background: repeating-linear-gradient(180deg, rgb(0 0 0 / 0.17) 0 1px, transparent 1px 3px);
+  background: repeating-linear-gradient(180deg, rgb(0 0 0 / 0.2) 0 1px, transparent 1px 3px);
   pointer-events: none;
 }
-.tv__ch {
-  position: relative;
-  z-index: 1;
-  padding: 0.5rem 0.6rem;
+/* chiado contínuo (canvas de ruído) e faixa que rola, como sinal fraco */
+.tv__noise {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  opacity: 0.09;
+  mix-blend-mode: screen;
+  image-rendering: pixelated;
+  pointer-events: none;
 }
-.tv__ch[hidden] {
-  display: none;
+.tv__roll {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -20%;
+  z-index: 4;
+  height: 18%;
+  background: linear-gradient(180deg, transparent, rgb(255 240 210 / 0.05) 50%, transparent);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tv__roll {
+    animation: tv-roll 7s linear infinite;
+  }
+}
+.is-still .tv__roll {
+  animation: none;
+}
+@keyframes tv-roll {
+  to {
+    transform: translateY(700%);
+  }
 }
 .tv .det {
   margin: 0;
   border: 0;
   background: transparent;
 }
+.tv .det__situation {
+  font-size: 0.95rem;
+}
 .tv__games {
-  padding: 0.75rem 0.4rem 0;
+  padding: 0.2rem 0 0;
 }
 .tv__note {
   margin: 0 0 0.25rem;
@@ -1285,19 +1329,26 @@ main,
   background: transparent;
 }
 .tv .term__out {
-  min-height: 15rem;
+  min-height: 12rem;
+  max-height: calc(var(--screen-h) - 10rem);
+}
+/* jogo aberto: cresce e quem rola é o canal */
+.tv .term__out:has(> .mc) {
+  max-height: none;
+  overflow: visible;
 }
 .tv__osd {
   position: absolute;
-  top: 1rem;
-  right: 1.4rem;
-  z-index: 4;
+  top: 1.1rem;
+  right: 1.6rem;
+  z-index: 7;
   margin: 0;
   font-family: var(--mono);
-  font-size: 1.05rem;
+  font-size: 1.15rem;
   font-weight: 600;
+  font-stretch: 80%;
   color: #8dff9e;
-  text-shadow: 0 0 8px rgb(80 255 120 / 0.6);
+  text-shadow: 0 0 8px rgb(80 255 120 / 0.7);
   opacity: 0;
   pointer-events: none;
 }
@@ -1316,7 +1367,7 @@ main,
 .tv__static {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 6;
   display: none;
   width: 100%;
   height: 100%;
@@ -1325,26 +1376,27 @@ main,
 .tv__static.is-snow {
   display: block;
 }
+/* painel: alto-falante, botões de canal, botões giratórios, marca */
 .tv__panel {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 1rem;
-  padding: 0.9rem 0.6rem;
-  border: 1px solid #2e2a25;
-  border-radius: 14px;
-  background: linear-gradient(90deg, #22201d, #171614 60%, #1d1b18);
+  gap: 0.9rem;
+  padding: 0.9rem 0.55rem;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #2a2621, #1d1a17 60%, #25221e);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05), inset 0 2px 6px rgb(0 0 0 / 0.5);
 }
 .tv__speaker {
-  height: 7.5rem;
+  height: 7rem;
   border-radius: 6px;
-  background: repeating-linear-gradient(180deg, #050505 0 3px, #26231e 3px 6px);
-  box-shadow: inset 0 0 0 1px #2e2a25;
+  background: repeating-linear-gradient(180deg, #070706 0 3px, #2f2b25 3px 6px);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.8);
 }
 .tv__tabs {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.5rem;
 }
 .tv__tab {
   display: flex;
@@ -1352,10 +1404,10 @@ main,
   align-items: flex-start;
   gap: 0.15rem;
   padding: 0.45rem 0.5rem;
-  border: 1px solid #3a352d;
+  border: 1px solid #4a443a;
   border-radius: 6px;
-  background: #0f0e0c;
-  box-shadow: 0 2px 0 #050505;
+  background: linear-gradient(180deg, #2c2823, #1a1815);
+  box-shadow: 0 3px 0 #0a0908, inset 0 1px 0 rgb(255 255 255 / 0.08);
   font-family: var(--mono);
   font-size: 0.66rem;
   line-height: 1.3;
@@ -1363,6 +1415,7 @@ main,
   text-align: left;
   cursor: pointer;
   overflow-wrap: anywhere;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
 }
 .tv__num {
   font-size: 1rem;
@@ -1380,8 +1433,8 @@ main,
 }
 /* botão apertado: afunda e acende */
 .tv__tab[aria-selected='true'] {
-  transform: translateY(2px);
-  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.8);
+  transform: translateY(3px);
+  box-shadow: 0 0 0 #0a0908, inset 0 2px 5px rgb(0 0 0 / 0.8);
   border-color: var(--amber);
   color: var(--ink);
 }
@@ -1393,128 +1446,263 @@ main,
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.7rem;
+  gap: 0.75rem;
   margin-top: auto;
 }
 .tv__knob {
   --turn: 0deg;
   position: relative;
-  width: 2.7rem;
-  height: 2.7rem;
-  border: 1px solid #45403a;
+  width: 2.8rem;
+  height: 2.8rem;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #4a4642, #1a1816 70%);
-  box-shadow: 0 3px 6px rgb(0 0 0 / 0.7);
+  background: radial-gradient(circle at 35% 30%, #5a554e, #1d1b18 72%);
+  box-shadow: 0 4px 0 #0c0b09, 0 6px 10px rgb(0 0 0 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.2);
   transform: rotate(var(--turn));
   transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 .tv__knob::after {
   content: '';
   position: absolute;
-  top: 3px;
+  top: 4px;
   left: 50%;
   width: 3px;
-  height: 0.8rem;
+  height: 0.85rem;
   margin-left: -1.5px;
   border-radius: 2px;
-  background: #d8d1c4;
+  background: #e2dacb;
 }
 .tv__knob--small {
-  width: 1.8rem;
-  height: 1.8rem;
+  width: 1.9rem;
+  height: 1.9rem;
 }
 .tv__knob--small::after {
-  height: 0.5rem;
+  height: 0.55rem;
+}
+.tv__brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5ch;
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-stretch: 112%;
+  color: #8a8378;
 }
 .tv__led {
-  align-self: center;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--red);
   box-shadow: 0 0 7px var(--red);
 }
-.tv__side {
+/* ---- caixa 3D: laterais, topo, fundo e tubo atrás ---- */
+.tv__face {
   position: absolute;
-  background: #11100e;
-  border: 1px solid #2a2622;
+  pointer-events: none;
+  backface-visibility: hidden;
+}
+.tv__box > .tv__face--l,
+.tv__box > .tv__face--r {
+  top: 0;
+  bottom: 0;
+  width: var(--d);
+  background: linear-gradient(90deg, #26231f, #171512 85%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.tv__box > .tv__face--l {
+  left: 0;
+  transform-origin: 0 50%;
+  transform: rotateY(90deg);
+  border-radius: 20px 0 0 20px;
+  background: linear-gradient(270deg, #1d1b18, #2b2823);
+}
+.tv__box > .tv__face--r {
+  right: 0;
+  transform-origin: 100% 50%;
+  transform: rotateY(-90deg);
+  border-radius: 0 20px 20px 0;
+  /* respiros perto do fundo */
+  background:
+    repeating-linear-gradient(180deg, transparent 0 9px, rgb(0 0 0 / 0.45) 9px 12px) right 12% top 22% / 26% 56% no-repeat,
+    linear-gradient(90deg, #2a2722, #181613 90%);
+}
+.tv__box > .tv__face--t,
+.tv__box > .tv__face--b {
+  left: 0;
+  right: 0;
+  height: var(--d);
+}
+.tv__box > .tv__face--t {
+  top: 0;
+  transform-origin: 50% 0;
+  transform: rotateX(-90deg);
+  border-radius: 20px 20px 0 0;
+  /* topo pega a luz de cima; grade de respiro */
+  background:
+    repeating-linear-gradient(90deg, transparent 0 10px, rgb(0 0 0 / 0.4) 10px 13px) center 70% / 50% 30% no-repeat,
+    linear-gradient(0deg, #2a2722, #3d3831);
+}
+.tv__box > .tv__face--b {
+  bottom: 0;
+  transform-origin: 50% 100%;
+  transform: rotateX(90deg);
+  background: #0f0e0c;
+}
+.tv__box > .tv__face--back {
+  inset: 0;
+  transform: translateZ(calc(var(--d) * -1));
+  border-radius: 20px;
+  background: #141210;
+}
+.tv__tube {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 12%;
+  bottom: 12%;
+  transform-style: preserve-3d;
+  transform: translateZ(calc(var(--d) * -1));
   pointer-events: none;
 }
-.tv__side--l {
-  top: 12px;
-  bottom: 12px;
+.tv__tube > .tv__face--l,
+.tv__tube > .tv__face--r {
+  top: 0;
+  bottom: 0;
+  width: var(--t);
+  background: linear-gradient(90deg, #1e1c19, #121110);
+}
+.tv__tube > .tv__face--l {
   left: 0;
-  width: var(--d);
   transform-origin: 0 50%;
   transform: rotateY(90deg);
 }
-.tv__side--r {
-  top: 12px;
-  bottom: 12px;
+.tv__tube > .tv__face--r {
   right: 0;
-  width: var(--d);
   transform-origin: 100% 50%;
   transform: rotateY(-90deg);
 }
-.tv__side--t {
+.tv__tube > .tv__face--t,
+.tv__tube > .tv__face--b {
+  left: 0;
+  right: 0;
+  height: var(--t);
+}
+.tv__tube > .tv__face--t {
   top: 0;
-  left: 12px;
-  right: 12px;
-  height: var(--d);
   transform-origin: 50% 0;
   transform: rotateX(-90deg);
+  background: linear-gradient(0deg, #1f1d1a, #2e2a25);
 }
-.tv__side--b {
+.tv__tube > .tv__face--b {
   bottom: 0;
-  left: 12px;
-  right: 12px;
-  height: var(--d);
   transform-origin: 50% 100%;
   transform: rotateX(90deg);
+  background: #0e0d0b;
+}
+.tv__tube > .tv__face--back {
+  inset: 0;
+  transform: translateZ(calc(var(--t) * -1));
+  border-radius: 14px;
+  background: #11100e;
+}
+/* antena em cima, no meio da profundidade */
+.tv__antenna {
+  position: absolute;
+  bottom: 100%;
+  left: 52%;
+  width: 0;
+  height: 5rem;
+  transform: translateZ(calc(var(--d) * -0.45));
+  transform-style: preserve-3d;
+}
+.tv__antenna::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: -1.4rem;
+  width: 2.8rem;
+  height: 1.05rem;
+  border-radius: 2.8rem 2.8rem 0 0;
+  background: linear-gradient(180deg, #45403a, #1d1b18);
+}
+.tv__antenna span {
+  position: absolute;
+  bottom: 0.8rem;
+  left: -1px;
+  width: 2px;
+  height: 5rem;
+  background: linear-gradient(#e2e2e2, #6a6a6a);
+  transform-origin: 50% 100%;
+  transform: rotate(-32deg) rotateY(20deg);
+}
+.tv__antenna span + span {
+  height: 4.3rem;
+  transform: rotate(26deg) rotateY(-20deg);
+}
+.tv__antenna span::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #d8d8d8;
 }
 .tv__legs {
   display: flex;
   justify-content: space-between;
-  padding: 0 12%;
+  padding: 0 14%;
+  transform: translateZ(calc(var(--d) * -0.5));
 }
 .tv__legs span {
-  width: 2.6rem;
-  height: 1rem;
-  border: 1px solid #2e2a25;
-  border-top: 0;
-  background: #141210;
+  width: 2.8rem;
+  height: 1.1rem;
+  background: linear-gradient(180deg, #2a2621, #141210);
   clip-path: polygon(8% 0, 92% 0, 74% 100%, 26% 100%);
+}
+/* sombra no chão */
+.tv__shadow {
+  position: absolute;
+  left: 8%;
+  right: 4%;
+  bottom: 0.6rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.85), transparent);
+  filter: blur(6px);
 }
 @media (max-width: 720px) {
   .tv {
-    padding-top: 3.5rem;
-  }
-  .tv__body {
-    --d: 36px;
+    --d: 9rem;
+    --t: 4rem;
+    --screen-h: 26rem;
+    padding: 4rem 0.25rem 2rem;
   }
   .tv__antenna,
   .tv__antenna span {
-    height: 3.4rem;
+    height: 3.6rem;
   }
   .tv__antenna span + span {
-    height: 2.9rem;
+    height: 3rem;
   }
   .tv__front {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.75rem;
+    gap: 0.7rem;
     padding: 0.7rem;
-    border-radius: 20px;
+    border-radius: 16px;
   }
   .tv__bezel {
-    padding: 0.55rem;
-    border-radius: 22px;
+    padding: 0.5rem;
+    border-radius: 20px;
   }
   .tv__screen {
-    min-height: 26rem;
-    border-radius: 18px / 22px;
+    border-radius: 22px / 26px;
   }
   .tv__ch {
-    padding: 0.35rem 0.2rem;
+    padding: 1rem 0.9rem 1.1rem;
   }
   .tv__panel {
     flex-direction: row;
@@ -1522,7 +1710,7 @@ main,
     padding: 0.55rem;
   }
   .tv__speaker {
-    width: 3.5rem;
+    width: 3.2rem;
     height: 2.6rem;
     flex: none;
   }
@@ -1541,13 +1729,14 @@ main,
     width: 2.1rem;
     height: 2.1rem;
   }
-  .tv__knob--small {
+  .tv__knob--small,
+  .tv__brand {
     display: none;
   }
 }
 /* tela liga (uma vez, quando aparece): linha que abre até a imagem inteira */
 @media (prefers-reduced-motion: no-preference) {
-  .tv.is-booting .tv__ch:not([hidden]) {
+  .tv.is-booting .tv__picture {
     animation: crt-on 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
 }
@@ -1564,10 +1753,9 @@ main,
   }
   100% {
     transform: none;
-    filter: none;
   }
 }
-.is-still .tv.is-booting .tv__ch {
+.is-still .tv.is-booting .tv__picture {
   animation: none;
 }
 

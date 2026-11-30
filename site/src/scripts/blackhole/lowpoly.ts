@@ -1,9 +1,10 @@
-// Camada 3D low poly por baixo do ASCII: esfera do horizonte (facetada, arestas acesas como
-// gráfico vetorial de terminal), disco de acreção em anéis que giram em velocidades diferentes
-// (Kepler) e o arco do lado de trás do disco curvado por cima da sombra. Mesmo sistema de
-// coordenadas do motor ASCII (unidades de Y, inclinação INC, giro TILT), então os caracteres
-// orbitam exatamente em cima da geometria. Roda no worker ou na thread principal.
-import { R0, R_IN, R_OUT, TILT } from './core';
+// Camada 3D low poly por baixo do ASCII: a tela é coberta por uma malha de triângulos e cada
+// triângulo recebe UMA cor, a de um raio de luz lançado do centro dele e curvado pela gravidade
+// (mesma física do buraco dos projetos). O resultado tem a forma real de um buraco negro (sombra,
+// anel de fótons, disco passando por cima e por baixo) com cara facetada de low poly.
+// Alinhado ao motor ASCII: sombra com o raio R0 do anel de caracteres, mesma inclinação e giro.
+// Roda no worker ou na thread principal.
+import { R0, R_OUT, TILT } from './core';
 
 type Surface = HTMLCanvasElement | OffscreenCanvas;
 
@@ -17,11 +18,11 @@ export interface LowPolyState {
   inc: number;
   /** velocidade base do disco (spin do motor ASCII) */
   w: number;
-  /** 0-1: arestas da esfera acendendo (anel se desenhando) */
+  /** 0-1: anel se desenhando no começo */
   ringK: number;
-  /** 0-1: disco aberto / aceso */
+  /** 0-1: disco aceso */
   diskK: number;
-  /** meia-largura até onde o disco já abriu (unidades do disco) */
+  /** meia-largura até onde o disco já abriu (unidades de Y, como no ASCII) */
   span: number;
   flash: number;
   /** visibilidade geral (buraco pequeno aparecendo no modo órbita) */
@@ -34,68 +35,42 @@ export interface LowPolyState {
   height: number;
 }
 
+// raio da sombra em unidades de Schwarzschild (parâmetro de impacto crítico 3√3/2)
+const SHADOW = 2.598;
+const ROUT = (R_OUT / R0) * SHADOW; // borda externa do disco igual à do ASCII
+
 const VERT = `
-attribute vec3 aPos;
+precision highp float;
+attribute vec2 aPos;  // vértice (px CSS)
+attribute vec2 aCen;  // centro do triângulo (px CSS): os 3 vértices iguais = cor chapada
 attribute vec3 aBary;
-attribute vec4 aMeta; // tipo (0 esfera, 1 disco, 2 arco), velocidade, calor, ruído
-uniform float uZoom;
-uniform vec2 uCenter;
-uniform float uInc;
-uniform float uTilt;
-uniform vec2 uOrigin;
-uniform float uUnit;
 uniform vec2 uSize;
-uniform float uDiskT;
-uniform float uSphereT;
-varying vec3 vBary;
-varying vec4 vMeta;
-varying float vU;
-varying float vDop;
-void main() {
-  vec3 p = aPos;
-  float kind = aMeta.x;
-  float u;
-  float v;
-  float depth;
-  if (kind < 1.5) {
-    // esfera gira devagar; cada anel do disco gira na própria velocidade
-    float a = kind < 0.5 ? uSphereT : -uDiskT * aMeta.y;
-    float ca = cos(a);
-    float sa = sin(a);
-    p = vec3(p.x * ca - p.y * sa, p.x * sa + p.y * ca, p.z);
-    u = p.x;
-    v = p.y * cos(uInc) - p.z * sin(uInc);
-    depth = p.y * sin(uInc) + p.z * cos(uInc);
-  } else {
-    // arco: fica no plano da tela, atrás de tudo
-    u = p.x;
-    v = p.y;
-    depth = -1.6;
-  }
-  vU = u;
-  float rho = max(length(p.xy), 1e-4);
-  vDop = 1.0 - 0.22 * p.x / rho; // lado que vem na sua direção (esquerda) mais claro
-  vec2 sp = vec2(u * cos(uTilt) - v * sin(uTilt), u * sin(uTilt) + v * cos(uTilt));
-  vec2 px = uOrigin + (uCenter + uZoom * sp) * uUnit;
-  gl_Position = vec4(px.x / uSize.x * 2.0 - 1.0, 1.0 - px.y / uSize.y * 2.0, -depth * 0.25, 1.0);
-  vBary = aBary;
-  vMeta = aMeta;
-}
-`;
-
-const FRAG = (deriv: boolean) => `
-${deriv ? '#extension GL_OES_standard_derivatives : enable' : ''}
-precision mediump float;
-uniform float uRingK;
+uniform vec2 uCenter;  // centro do buraco (px CSS)
+uniform float uPxPerRs;
+uniform float uEl;
+uniform float uTilt;
+uniform float uSpin;
+uniform float uSpan;   // em unidades de Schwarzschild
 uniform float uDiskK;
-uniform float uSpan;
+uniform float uRingK;
 uniform float uFlash;
-uniform float uAlpha;
+varying vec4 vCol;
 varying vec3 vBary;
-varying vec4 vMeta;
-varying float vU;
-varying float vDop;
 
+const float RIN = 3.0;
+const float ROUT = ${ROUT.toFixed(3)};
+
+float hash(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+float noise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 vec3 heat(float x) {
   x = clamp(x, 0.0, 1.0) * 4.0;
   vec3 c0 = vec3(1.0, 0.29, 0.11);
@@ -110,159 +85,133 @@ vec3 heat(float x) {
 }
 
 void main() {
-  float e = min(min(vBary.x, vBary.y), vBary.z);
-  ${deriv ? 'float fw = fwidth(e) * 1.3;' : 'float fw = 0.04;'}
-  float line = 1.0 - smoothstep(0.0, fw, e);
-  float kind = vMeta.x;
-  float boost = 1.0 + 1.4 * uFlash;
-  vec3 col;
-  float a;
-  if (kind < 0.5) {
-    // esfera: faces quase pretas (tapa o que está atrás), arestas âmbar
-    vec3 face = vec3(0.018, 0.014, 0.01) * (0.6 + 0.8 * vMeta.w);
-    vec3 edge = vec3(1.0, 0.48, 0.11) * 0.75 * uRingK * boost;
-    col = mix(face, edge, line * uRingK);
-    a = 1.0;
-  } else if (kind < 1.5) {
-    // disco: faces translúcidas, arestas acesas (o texto da página continua legível por cima)
-    float h = vMeta.z * vDop;
-    float k = uDiskK * smoothstep(0.0, ${(0.6 * R0).toFixed(3)}, uSpan - abs(vU));
-    float face = (0.05 + 0.13 * h) * (0.7 + 0.6 * vMeta.w);
-    float edgeA = 0.25 + 0.45 * h;
-    a = clamp(mix(face, edgeA, line), 0.0, 1.0) * k;
-    col = heat(h) * boost;
-  } else {
-    // arco de trás do disco: forte em cima da sombra, some nos lados, fino embaixo
-    float h = vMeta.z;
-    float face = h * (0.75 + 0.5 * vMeta.w);
-    a = clamp(mix(face, face * 1.35 + 0.05 * h, line), 0.0, 1.0) * uDiskK;
-    col = heat(0.25 + 0.6 * h) * boost;
+  vBary = aBary;
+  vCol = vec4(0.0);
+  // tela (y para baixo) -> plano da imagem alinhado ao disco, em unidades de Schwarzschild
+  vec2 d = (aCen - uCenter) / uPxPerRs;
+  float u = d.x * cos(uTilt) + d.y * sin(uTilt);
+  float v = -d.x * sin(uTilt) + d.y * cos(uTilt);
+  // longe do buraco: triângulo some (nem rasteriza)
+  if (abs(u) > ROUT * 1.2 || abs(v) > ROUT * 0.62) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
   }
-  a *= uAlpha;
-  gl_FragColor = vec4(col * a, a);
+  // câmera ortográfica (raios paralelos, como o ASCII) afastada, olhando o centro
+  float D = 40.0;
+  vec3 fwd = vec3(0.0, -sin(uEl), cos(uEl));
+  vec3 up = vec3(0.0, cos(uEl), sin(uEl));
+  vec3 right = vec3(1.0, 0.0, 0.0);
+  vec3 pos = -fwd * D + right * u + up * (-v);
+  vec3 vel = fwd;
+  vec3 hv = cross(pos, vel);
+  float h2 = dot(hv, hv);
+  vec3 col = vec3(0.0);
+  float alpha = 0.0;
+  for (int i = 0; i < 150; i++) {
+    float r2 = dot(pos, pos);
+    float r = sqrt(r2);
+    if (r < 1.0) {
+      alpha = 1.0;
+      break;
+    }
+    if (r > D + 2.0 && dot(pos, vel) > 0.0) break;
+    float dt = clamp(0.08 * r, 0.035, 1.6);
+    vec3 prev = pos;
+    vel += -1.5 * h2 * pos / (r2 * r2 * r) * dt;
+    pos += vel * dt;
+    if (prev.y * pos.y < 0.0) {
+      vec3 p = mix(prev, pos, prev.y / (prev.y - pos.y));
+      float rc = length(p.xz);
+      if (rc > RIN && rc < ROUT && abs(p.x) < uSpan) {
+        float a = atan(p.z, p.x) - uSpin * 3.2 / pow(rc, 1.5);
+        vec2 q = vec2(cos(a), sin(a)) * rc;
+        float n = noise(q * 1.5) * 0.6 + noise(q * 3.7 + 7.0) * 0.4;
+        float rings = 0.75 + 0.25 * sin(rc * 5.0 + n * 3.0);
+        float temp = pow(RIN / rc, 1.1);
+        float vo = sqrt(0.5 / rc);
+        vec3 vdir = normalize(vec3(-p.z, 0.0, p.x));
+        float gam = 1.0 / sqrt(1.0 - vo * vo);
+        float dop = 1.0 / (gam * (1.0 - vo * dot(vdir, -normalize(vel))));
+        float g = dop * sqrt(1.0 - 1.0 / rc);
+        float I = temp * pow(g, 2.2) * rings * (0.5 + 0.8 * n) * 1.6 * uDiskK * (1.0 + 1.2 * uFlash);
+        float edge = smoothstep(RIN, RIN + 0.4, rc) * (1.0 - smoothstep(ROUT - 4.0, ROUT, rc));
+        float aa = (1.0 - exp(-I * 2.4)) * edge;
+        vec3 c = heat(1.0 - exp(-I * 0.9)) * (0.55 + 0.6 * (1.0 - exp(-I)));
+        col += (1.0 - alpha) * c * aa;
+        alpha += (1.0 - alpha) * aa;
+        if (alpha > 0.98) break;
+      }
+    }
+  }
+  // sombra aparece junto com o anel do ASCII no começo
+  vCol = vec4(col, alpha * mix(uRingK, 1.0, step(0.001, length(col))));
+  gl_Position = vec4(aPos.x / uSize.x * 2.0 - 1.0, 1.0 - aPos.y / uSize.y * 2.0, 0.0, 1.0);
 }
 `;
 
-// ---------- geometria ----------
-type Tri = { p: number[][]; kind: number; speed: number; heat: number; noise: number };
-
-function hash(n: number): number {
-  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return s - Math.floor(s);
+const FRAG = (deriv: boolean) => `
+${deriv ? '#extension GL_OES_standard_derivatives : enable' : ''}
+precision mediump float;
+uniform float uAlpha;
+varying vec4 vCol;
+varying vec3 vBary;
+void main() {
+  float e = min(min(vBary.x, vBary.y), vBary.z);
+  ${deriv ? 'float fw = fwidth(e) * 1.1;' : 'float fw = 0.05;'}
+  float line = 1.0 - smoothstep(0.0, fw, e);
+  // arestas um pouco mais escuras: as facetas aparecem
+  vec3 c = vCol.rgb * (1.0 - 0.4 * line);
+  float a = vCol.a * uAlpha;
+  gl_FragColor = vec4(c * uAlpha, a);
 }
+`;
 
-function icosphere(r: number): number[][][] {
-  const t = (1 + Math.sqrt(5)) / 2;
-  let v = [
-    [-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0],
-    [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t],
-    [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1],
-  ].map((p) => norm(p));
-  let f = [
-    [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
-    [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
-    [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
-    [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
-  ];
-  // uma subdivisão: 80 faces (ainda bem facetado)
-  const mid = new Map<string, number>();
-  const half = (a: number, b: number) => {
-    const key = a < b ? `${a}_${b}` : `${b}_${a}`;
-    let i = mid.get(key);
-    if (i === undefined) {
-      i = v.length;
-      v.push(norm([(v[a]![0]! + v[b]![0]!) / 2, (v[a]![1]! + v[b]![1]!) / 2, (v[a]![2]! + v[b]![2]!) / 2]));
-      mid.set(key, i);
-    }
-    return i;
+/** malha de triângulos irregulares cobrindo a tela; por vértice: pos(2) centro(2) bary(3) */
+function buildMesh(width: number, height: number): Float32Array {
+  const cell = width < 700 ? 11 : 14;
+  const cols = Math.ceil(width / cell) + 1;
+  const rows = Math.ceil(height / cell) + 1;
+  const jit = (i: number, j: number, k: number) => {
+    const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453;
+    return (s - Math.floor(s) - 0.5) * cell * 0.7;
   };
-  const nf: number[][] = [];
-  for (const [a, b, c] of f) {
-    const ab = half(a!, b!);
-    const bc = half(b!, c!);
-    const ca = half(c!, a!);
-    nf.push([a!, ab, ca], [b!, bc, ab], [c!, ca, bc], [ab, bc, ca]);
-  }
-  f = nf;
-  v = v.map((p) => p.map((x) => x * r));
-  return f.map((tri) => tri.map((i) => v[i]!));
-}
-function norm(p: number[]): number[] {
-  const l = Math.hypot(p[0]!, p[1]!, p[2]!);
-  return [p[0]! / l, p[1]! / l, p[2]! / l];
-}
-
-function build(): Float32Array {
-  const tris: Tri[] = [];
-  // esfera do horizonte (um pouco menor que a sombra do ASCII, para o anel de caracteres ficar por fora)
-  icosphere(R0 * 0.94).forEach((p, i) => tris.push({ p, kind: 0, speed: 0, heat: 0, noise: hash(i) }));
-
-  // disco: anéis com vértices irregulares (low poly), cada anel gira na sua velocidade
-  const bands = 4;
-  const segs = 34;
-  for (let b = 0; b < bands; b++) {
-    const r0 = R_IN + ((R_OUT - R_IN) * b) / bands;
-    const r1 = R_IN + ((R_OUT - R_IN) * (b + 1)) / bands;
-    const rm = (r0 + r1) / 2;
-    const speed = Math.pow(R_IN / rm, 1.5) * 1.6;
-    const heat = Math.min(1, 0.85 * Math.pow(R_IN / rm, 1.6));
-    const jr = (r1 - r0) * 0.22;
-    const pts = (r: number, s: number, salt: number) => {
-      const a = (s / segs) * Math.PI * 2 + (hash(s * 7 + salt) - 0.5) * 0.06;
-      const rr = r + (hash(s * 13 + salt) - 0.5) * jr;
-      return [rr * Math.cos(a), rr * Math.sin(a), (hash(s * 3 + salt) - 0.5) * 0.012];
-    };
-    for (let s = 0; s < segs; s++) {
-      const s1 = (s + 1) % segs;
-      const a = pts(r0, s, b * 100);
-      const bq = pts(r0, s1, b * 100);
-      const c = pts(r1, s, b * 100 + 50);
-      const d = pts(r1, s1, b * 100 + 50);
-      tris.push({ p: [a, bq, c], kind: 1, speed, heat, noise: hash(b * 1000 + s) });
-      tris.push({ p: [bq, d, c], kind: 1, speed, heat: heat * 0.92, noise: hash(b * 1000 + s + 500) });
-    }
-  }
-
-  // arco de trás (lente): anel no plano da tela, mais largo em cima, fino nos lados
-  const asegs = 40;
-  const ring = (k: number, outer: boolean): number[] => {
-    const a = (k / asegs) * Math.PI * 2; // o giro TILT entra no shader
-    const top = 0.5 - 0.5 * Math.sin(a); // 1 em cima (y para baixo)
-    const side = Math.pow(Math.abs(Math.cos(a)), 6);
-    const r = outer ? R0 * (1.1 + 0.4 * top * top + 0.04 * (1 - top) - 0.06 * side) : R0 * 1.04;
-    return [r * Math.cos(a), r * Math.sin(a), 0];
+  const P = (i: number, j: number): [number, number] => {
+    const edge = i === 0 || j === 0 || i === cols || j === rows;
+    return [i * cell + (edge ? 0 : jit(i, j, 1)), j * cell + (edge ? 0 : jit(i, j, 2))];
   };
-  for (let k = 0; k < asegs; k++) {
-    const a = ring(k, false);
-    const b = ring(k + 1, false);
-    const c = ring(k, true);
-    const d = ring(k + 1, true);
-    const am = ((k + 0.5) / asegs) * Math.PI * 2;
-    const top = 0.5 - 0.5 * Math.sin(am);
-    const side = Math.pow(Math.abs(Math.cos(am)), 3);
-    // intensidade do arco: alta em cima, quase nada nos lados, um fio embaixo
-    const heat = Math.max(0, 0.8 * top * top + 0.22 * (1 - top) - 0.35 * side);
-    tris.push({ p: [a, b, c], kind: 2, speed: 0, heat, noise: hash(k + 9000) });
-    tris.push({ p: [b, d, c], kind: 2, speed: 0, heat: heat * 0.9, noise: hash(k + 9500) });
-  }
-
-  // por vértice: pos(3) bary(3) meta(4)
-  const out = new Float32Array(tris.length * 3 * 10);
-  const bary = [
-    [1, 0, 0],
-    [0, 1, 0],
-    [0, 0, 1],
-  ];
+  const out = new Float32Array(cols * rows * 2 * 3 * 7);
   let o = 0;
-  for (const t of tris) {
+  const tri = (a: [number, number], b: [number, number], c: [number, number]) => {
+    const cx = (a[0] + b[0] + c[0]) / 3;
+    const cy = (a[1] + b[1] + c[1]) / 3;
+    const pts = [a, b, c];
     for (let k = 0; k < 3; k++) {
-      out.set(t.p[k]!, o);
-      out.set(bary[k]!, o + 3);
-      out.set([t.kind, t.speed, t.heat, t.noise], o + 6);
-      o += 10;
+      out[o++] = pts[k]![0];
+      out[o++] = pts[k]![1];
+      out[o++] = cx;
+      out[o++] = cy;
+      out[o++] = k === 0 ? 1 : 0;
+      out[o++] = k === 1 ? 1 : 0;
+      out[o++] = k === 2 ? 1 : 0;
+    }
+  };
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const a = P(i, j);
+      const b = P(i + 1, j);
+      const c = P(i, j + 1);
+      const d = P(i + 1, j + 1);
+      // diagonal alternada: facetas sem direção dominante
+      if ((i + j) & 1) {
+        tri(a, b, d);
+        tri(a, d, c);
+      } else {
+        tri(a, b, c);
+        tri(b, d, c);
+      }
     }
   }
-  return out;
+  return out.subarray(0, o);
 }
 
 export interface LowPoly {
@@ -275,7 +224,7 @@ export function createLowPoly(canvas: Surface): LowPoly | null {
     alpha: true,
     premultipliedAlpha: true,
     antialias: true,
-    depth: true,
+    depth: false,
     powerPreference: 'low-power',
   }) as WebGLRenderingContext | null;
   if (!gl) return null;
@@ -296,45 +245,36 @@ export function createLowPoly(canvas: Surface): LowPoly | null {
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
   gl.useProgram(prog);
 
-  const data = build();
-  const count = data.length / 10;
   const buf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
   const attr = (name: string, size: number, offset: number) => {
     const loc = gl.getAttribLocation(prog, name);
     gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 40, offset * 4);
+    gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 28, offset * 4);
   };
-  attr('aPos', 3, 0);
-  attr('aBary', 3, 3);
-  attr('aMeta', 4, 6);
+  attr('aPos', 2, 0);
+  attr('aCen', 2, 2);
+  attr('aBary', 3, 4);
   const U = (n: string) => gl.getUniformLocation(prog, n);
   const u = {
-    zoom: U('uZoom'),
-    center: U('uCenter'),
-    inc: U('uInc'),
-    tilt: U('uTilt'),
-    origin: U('uOrigin'),
-    unit: U('uUnit'),
     size: U('uSize'),
-    diskT: U('uDiskT'),
-    sphereT: U('uSphereT'),
-    ringK: U('uRingK'),
-    diskK: U('uDiskK'),
+    center: U('uCenter'),
+    pxPerRs: U('uPxPerRs'),
+    el: U('uEl'),
+    tilt: U('uTilt'),
+    spin: U('uSpin'),
     span: U('uSpan'),
+    diskK: U('uDiskK'),
+    ringK: U('uRingK'),
     flash: U('uFlash'),
     alpha: U('uAlpha'),
   };
-  // ordem de desenho: arco (fundo), esfera (opaca, escreve profundidade), disco (transparente)
-  const nSphere = 80 * 3;
-  const nDisk = 4 * 34 * 2 * 3;
-  const nArc = count - nSphere - nDisk;
+  let count = 0;
+  let meshW = 0;
+  let meshH = 0;
 
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  gl.enable(gl.DEPTH_TEST);
-  gl.depthFunc(gl.LEQUAL);
   gl.clearColor(0, 0, 0, 0);
 
   return {
@@ -343,32 +283,30 @@ export function createLowPoly(canvas: Surface): LowPoly | null {
       canvas.width = Math.max(1, Math.round(width * d));
       canvas.height = Math.max(1, Math.round(height * d));
       gl.viewport(0, 0, canvas.width, canvas.height);
+      if (width !== meshW || height !== meshH) {
+        const mesh = buildMesh(width, height);
+        gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
+        count = mesh.length / 7;
+        meshW = width;
+        meshH = height;
+      }
     },
     render(s) {
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      if (s.alpha < 0.01) return;
-      gl.uniform1f(u.zoom, s.zoom);
-      gl.uniform2f(u.center, s.cx, s.cy);
-      gl.uniform1f(u.inc, s.inc);
-      gl.uniform1f(u.tilt, TILT);
-      gl.uniform2f(u.origin, s.ox, s.oy);
-      gl.uniform1f(u.unit, s.unit);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      if (s.alpha < 0.01 || !count) return;
+      const pxPerRs = (R0 * s.zoom * s.unit) / SHADOW;
       gl.uniform2f(u.size, s.width, s.height);
-      gl.uniform1f(u.diskT, s.w * s.t);
-      gl.uniform1f(u.sphereT, s.t * 0.12);
-      gl.uniform1f(u.ringK, s.ringK);
+      gl.uniform2f(u.center, s.ox + s.cx * s.unit, s.oy + s.cy * s.unit);
+      gl.uniform1f(u.pxPerRs, pxPerRs);
+      gl.uniform1f(u.el, Math.PI / 2 - s.inc);
+      gl.uniform1f(u.tilt, TILT);
+      gl.uniform1f(u.spin, s.w * s.t * 1.6);
+      gl.uniform1f(u.span, (s.span / R0) * SHADOW);
       gl.uniform1f(u.diskK, s.diskK);
-      gl.uniform1f(u.span, s.span);
+      gl.uniform1f(u.ringK, s.ringK);
       gl.uniform1f(u.flash, s.flash);
       gl.uniform1f(u.alpha, s.alpha);
-      // arco e disco não escrevem profundidade (transparentes); a esfera escreve
-      gl.depthMask(false);
-      gl.drawArrays(gl.TRIANGLES, nSphere + nDisk, nArc);
-      gl.depthMask(true);
-      gl.drawArrays(gl.TRIANGLES, 0, nSphere);
-      gl.depthMask(false);
-      gl.drawArrays(gl.TRIANGLES, nSphere, nDisk);
-      gl.depthMask(true);
+      gl.drawArrays(gl.TRIANGLES, 0, count);
     },
   };
 }

@@ -1,6 +1,7 @@
 // TV de tubo com dois canais (abas): 1 = caso do dia, 2 = terminal com os jogos.
-// Troca de canal: chiado de estática, número verde na tela e o botão gira. Parada, a TV fica de
-// três quartos; mouse em cima inclina pouco; foco dentro (jogando, digitando) vira de frente para
+// Tela de tamanho fixo (cada canal rola por dentro), chiado contínuo de sinal fraco e, na troca de
+// canal, estática forte, número verde na tela e o botão gira. Parada, a TV fica de três quartos,
+// vista de cima; mouse em cima inclina pouco; foco dentro (jogando, digitando) vira de frente para
 // o texto ficar nítido. A tela liga uma vez, quando aparece.
 
 export function mountTv(tv: HTMLElement, reduced: boolean): void {
@@ -79,11 +80,68 @@ export function mountTv(tv: HTMLElement, reduced: boolean): void {
     snowRaf = requestAnimationFrame(draw);
   }
 
+  // ---------- chiado contínuo (ruído fraco por cima da imagem) ----------
+  const noiseCanvas = tv.querySelector<HTMLCanvasElement>('[data-tv-noise]');
+  const nctx = noiseCanvas?.getContext('2d') ?? null;
+  let noiseImg: ImageData | null = null;
+  const paintNoise = () => {
+    if (!noiseCanvas || !nctx) return;
+    if (!noiseImg) {
+      noiseCanvas.width = 140;
+      noiseCanvas.height = 105;
+      noiseImg = nctx.createImageData(140, 105);
+    }
+    const d = noiseImg.data;
+    for (let k = 0; k < d.length; k += 4) {
+      const v = Math.random() * 255;
+      d[k] = v;
+      d[k + 1] = v;
+      d[k + 2] = v;
+      d[k + 3] = 255;
+    }
+    nctx.putImageData(noiseImg, 0, 0);
+  };
+  paintNoise();
+  let onScreen = false;
+  let noiseRaf = 0;
+  let lastNoise = 0;
+  const noiseLoop = (now: number) => {
+    noiseRaf = 0;
+    if (!onScreen || document.hidden || reduced || still()) return;
+    if (now - lastNoise > 70) {
+      lastNoise = now;
+      paintNoise();
+    }
+    noiseRaf = requestAnimationFrame(noiseLoop);
+  };
+  const wakeNoise = () => {
+    if (!noiseRaf && onScreen && !reduced && !still()) noiseRaf = requestAnimationFrame(noiseLoop);
+  };
+  new IntersectionObserver(([e]) => {
+    onScreen = !!e?.isIntersecting;
+    wakeNoise();
+  }).observe(tv);
+  document.addEventListener('visibilitychange', wakeNoise);
+  document.addEventListener('kel:motion', wakeNoise);
+
+  // jogo aberto no terminal: o canal rola até ele (a tela tem tamanho fixo)
+  const gamesCh = panels[1];
+  if (gamesCh) {
+    new MutationObserver(() => {
+      const game = gamesCh.querySelector<HTMLElement>('.mc');
+      if (game && !game.dataset['seen']) {
+        game.dataset['seen'] = '1';
+        gamesCh.scrollTop = Math.max(0, game.offsetTop - 12);
+      }
+    }).observe(gamesCh, { childList: true, subtree: true });
+  }
+
   if (reduced) return; // de frente, sem inclinar nem ligar a tela
 
   // ---------- inclinação ----------
   const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
-  const rest = fine ? { rx: 4, ry: -12 } : { rx: 2, ry: -5 };
+  // vista de cima e de lado: dá para ver o topo e a lateral do gabinete
+  const rest = fine ? { rx: -9, ry: -24 } : { rx: -6, ry: -12 };
   const set = (rx: number, ry: number) => {
     body.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
     body.style.setProperty('--ry', `${ry.toFixed(2)}deg`);
@@ -94,7 +152,7 @@ export function mountTv(tv: HTMLElement, reduced: boolean): void {
     body.addEventListener('pointermove', (e) => {
       if (focused || e.pointerType !== 'mouse') return;
       const r = body.getBoundingClientRect();
-      set(-((e.clientY - r.top) / r.height - 0.5) * 4, ((e.clientX - r.left) / r.width - 0.5) * 6);
+      set(-4 - ((e.clientY - r.top) / r.height - 0.5) * 6, -8 + ((e.clientX - r.left) / r.width - 0.5) * 12);
     });
     body.addEventListener('pointerleave', () => !focused && set(rest.rx, rest.ry));
   }

@@ -359,7 +359,7 @@ export function frame(t: number, g: Grid, cam: Camera, pulses: readonly Pulse[] 
 
     // com a camada 3D por baixo: só parte das células do disco/brilho vira caractere (a geometria
     // aparece entre eles); o anel de fótons e a onda de choque continuam inteiros
-    if (heat > 0.07 && sparse && !isRing && rk > 0.42 + 0.25 * flash) heat = 0;
+    if (heat > 0.07 && sparse && !isRing && rk > 0.2 + 0.2 * flash) heat = 0;
     if (heat > 0.07) {
       let level = Math.floor(heat * 3.6);
       if (level > 3) level = 3;
