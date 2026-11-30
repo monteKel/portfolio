@@ -10,6 +10,10 @@ import { mountTerminal } from './terminal';
 import { mountDetective } from './detective';
 import { revealEmail } from './email';
 import { initInteractions } from './interact';
+import { mountOrbit } from './orbit/orbit';
+import { mountPortrait } from './portrait';
+import { mountRedact } from './redact';
+import { mountRetro } from './retro';
 import type { Lang } from './games/kit';
 
 gsap.registerPlugin(ScrollTrigger, ScrambleTextPlugin);
@@ -88,6 +92,19 @@ export function start(): void {
     gsap.ticker.add((time) => lenis?.raf(time * 1000));
     gsap.ticker.lagSmoothing(0);
   }
+
+  // ---------- foto em pontos ----------
+  const portrait = $('[data-portrait]');
+  if (portrait) mountPortrait(portrait, reduced);
+
+  // ---------- projetos em órbita do buraco negro 3D ----------
+  const orbitEl = $('[data-orbit]');
+  if (orbitEl)
+    mountOrbit(orbitEl, {
+      reduced,
+      velocity: () => lenis?.velocity ?? 0,
+      still: () => document.documentElement.classList.contains('is-still'),
+    });
 
   const stage = $('[data-stage]');
   const arrive = $('[data-arrive]');
@@ -214,6 +231,30 @@ export function start(): void {
   // 1.00 chegou: buraco pequeno aparece no canto (só depois da animação inicial) e começa a emitir ondas
   let L: Layout | null = null;
   let orbit = false;
+  // buraco 3D dos projetos na tela: o do fundo (ASCII) sai de cena para não ter dois
+  let bgAway = false;
+  const projectsPane = $('#projects');
+  if (projectsPane)
+    ScrollTrigger.create({
+      trigger: projectsPane,
+      start: 'top 65%',
+      end: 'bottom 35%',
+      // criado antes da queda fixada (que empurra tudo para baixo): calcula depois dela
+      refreshPriority: -1,
+      onToggle: (st) => {
+        bgAway = st.isActive;
+        if (!bhWrap) return;
+        if (reduced) {
+          // sem queda: o fundo fica em 0.25 depois da primeira tela; troca sem animar
+          bhWrap.style.transition = 'none';
+          bhWrap.style.opacity = bgAway ? '0' : '0.25';
+          return;
+        }
+        if (!orbit) return;
+        bhWrap.style.transition = 'opacity 0.9s ease';
+        bhWrap.style.opacity = bgAway ? '0' : '0.72';
+      },
+    });
   function applyFall(p: number) {
     if (arrive) {
       const k = clamp01((p - 0.48) / 0.52);
@@ -244,7 +285,7 @@ export function start(): void {
       landing();
       bhApi.setParams({ zoom: L.bgZoom, cx: L.bgCx, cy: L.bgCy, fps: 24, mode: 1 });
       bhWrap.style.transition = 'opacity 0.9s ease';
-      bhWrap.style.opacity = '0.72';
+      bhWrap.style.opacity = bgAway ? '0' : '0.72';
     }
   }
 
@@ -336,6 +377,10 @@ export function start(): void {
         bhWrap.hidden = true; // sem canvas: a página segue funcionando
       });
   }
+
+  // ---------- detetive: manchete e introdução se revelam com o scroll ----------
+  const detPane = $('#detective');
+  if (detPane && !reduced) mountRedact($$('[data-redact]', detPane), detPane);
 
   // ---------- projetos: hover revela a arte ----------
   $$('[data-card]').forEach((card) => {
@@ -475,8 +520,9 @@ export function start(): void {
     }
   }
 
-  // ---------- terminal ----------
+  // ---------- terminal (dentro do computador antigo) ----------
   const term = $('[data-term]');
+  if (term?.matches('[data-rc]')) mountRetro(term, reduced);
   if (term) {
     const names = $$('.card__title').map((n) => n.textContent ?? '');
     mountTerminal(term, lang, names);
@@ -673,7 +719,7 @@ export function start(): void {
   document.addEventListener('keydown', (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     const el = e.target as HTMLElement;
-    if (el.closest('input, textarea, select, .mc, .term')) return;
+    if (el.closest('input, textarea, select, .mc, .term, .rc')) return;
     if (!/^[0-9]$/.test(e.key)) return;
     const id = tabIds[Number(e.key)];
     if (id) goTo(id);

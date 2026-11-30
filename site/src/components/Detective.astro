@@ -2,18 +2,26 @@
 // Jogo do detetive em destaque, logo depois da primeira tela. A parte viva fica em scripts/detective.ts.
 import type { Dict } from '../data/content';
 import Pane from './Pane.astro';
+import { split } from '../lib/split';
 interface Props { t: Dict }
 const { t } = Astro.props;
 const d = t.detective;
 const tone = ['sim', 'nao', 'irrelevante'];
+// manchete e introdução chegam "censuradas" e se revelam com o scroll (scripts/redact.ts)
+const headSegs = split(d.headline);
+const introSegs = split(d.intro);
 ---
 <section class="sec sec--det" aria-label={d.title}>
   <Pane id="detective" title={d.title} index={5} class="pane--detective">
     <div class="det-feature">
       <div class="det-feature__about">
         <p class="det-feature__badge"><span class="live" aria-hidden="true"></span>{d.badge}</p>
-        <p class="det-feature__headline">{d.headline}</p>
-        <p class="det-feature__intro">{d.intro}</p>
+        <p class="det-feature__headline" data-redact><span class="sr">{d.headline}</span><span class="rd" aria-hidden="true">{headSegs.map((s) => (
+          <>{s.gap && ' '}<span class="rd__w">{s.chars.map((c) => <span class="rd__c">{c}</span>)}</span></>
+        ))}</span></p>
+        <p class="det-feature__intro" data-redact><span class="sr">{d.intro}</span><span class="rd" aria-hidden="true">{introSegs.map((s) => (
+          <>{s.gap && ' '}<span class="rd__w">{s.chars.map((c) => <span class="rd__c">{c}</span>)}</span></>
+        ))}</span></p>
         {d.langNote && <p class="small det__lang" data-det-langnote hidden>{d.langNote}</p>}
         <dl class="det-feature__specs">
           {d.specs.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}

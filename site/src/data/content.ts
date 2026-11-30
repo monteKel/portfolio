@@ -56,7 +56,16 @@ export interface Dict {
     subject: string;
     links: Link[];
   };
-  projects: { title: string; items: Project[]; code: string; todoLink: string };
+  projects: {
+    title: string;
+    items: Project[];
+    code: string;
+    todoLink: string;
+    /** instrução curta da órbita de projetos */
+    hint: string;
+    /** legenda do buraco negro 3D: diz o que é, para ninguém precisar adivinhar */
+    hole: string;
+  };
   research: { title: string; caption: string; note: string; objective: string; step: string };
   play: { title: string; text: string; quick: { cmd: string; label: string }[] };
   /** jogo diário do detetive (casos em português, servidor na VM) */
@@ -238,6 +247,8 @@ const en: Dict = {
     title: 'projects',
     code: 'code',
     todoLink: 'TODO(kel) link',
+    hint: 'pick a project, or drag the orbit',
+    hole: 'a black hole, ray-traced on your GPU: its gravity bends the light of the disk around it',
     items: [
       {
         slug: 'campus-assistant',
@@ -440,6 +451,8 @@ const pt: Dict = {
     title: 'projetos',
     code: 'código',
     todoLink: 'TODO(kel) link',
+    hint: 'escolha um projeto ou arraste a órbita',
+    hole: 'buraco negro calculado na sua GPU: a gravidade dele curva a luz do disco em volta',
     items: [
       {
         ...en.projects.items[0]!,
@@ -619,6 +632,8 @@ const ja: Dict = {
     title: 'プロジェクト',
     code: 'コード',
     todoLink: 'TODO(kel) link',
+    hint: 'プロジェクトを選ぶか、軌道をドラッグ',
+    hole: 'GPUでレイトレーシングしたブラックホール。重力が周りの円盤の光を曲げています',
     items: [
       {
         ...en.projects.items[0]!,

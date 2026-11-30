@@ -566,7 +566,7 @@ main,
 }
 @media (min-width: 640px) {
   .about {
-    grid-template-columns: minmax(0, 1fr) 11rem;
+    grid-template-columns: minmax(0, 1fr) 12rem;
   }
 }
 .about__line {
@@ -593,18 +593,32 @@ main,
   margin: 0;
 }
 .portrait {
+  position: relative;
   display: block;
   width: 100%;
-  max-width: 11rem;
+  max-width: 12rem;
   align-self: start;
   /* borda fina na cor do disco do buraco negro */
   border: 1px solid var(--amber);
   overflow: hidden;
 }
+.portrait picture,
 .portrait img {
   display: block;
   width: 100%;
   height: auto;
+}
+/* foto em pontos: a img some da tela mas segue no lugar (tamanho da caixa e texto alternativo) */
+.portrait.has-dots img {
+  opacity: 0;
+}
+.portrait__dots {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+  cursor: crosshair;
 }
 
 /* now */
@@ -800,6 +814,230 @@ main,
   margin-top: auto;
 }
 
+/* ============ projetos: órbita em volta do buraco negro 3D ============ */
+/* só com JS (scripts/orbit); sem JS fica a grade de cards */
+.orbit {
+  display: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem 2.5rem;
+  margin-top: 0.5rem;
+}
+.js .orbit {
+  display: grid;
+}
+.js .pane--projects > .cards {
+  display: none;
+}
+.orbit__view {
+  order: -1;
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .orbit {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: center;
+  }
+  .orbit__view {
+    order: 0;
+  }
+}
+.orbit__stage {
+  position: relative;
+  height: clamp(300px, 86vw, 440px);
+  overflow: clip;
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  /* brilho de fundo do disco */
+  background: radial-gradient(46% 30% at 50% 50%, rgb(255 140 40 / 0.07), transparent 70%);
+}
+@media (min-width: 900px) {
+  .orbit__stage {
+    height: clamp(440px, 44vw, 620px);
+  }
+}
+.orbit__stage.is-dragging {
+  cursor: grabbing;
+}
+.orbit__hole {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* sem WebGL: buraco desenhado em CSS (sombra, anel de fótons, disco achatado) */
+.orbit__fallback {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 4;
+  width: 58%;
+  aspect-ratio: 3.4;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, transparent 34%, rgb(255 219 128 / 0.75) 36%, rgb(255 123 28 / 0.4) 58%, transparent 100%);
+}
+.orbit__fallback::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 30%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -56%);
+  border-radius: 50%;
+  background: var(--void);
+  box-shadow: 0 0 0 2px rgb(255 219 128 / 0.85), 0 0 34px 6px rgb(255 140 40 / 0.45);
+}
+.has-gl .orbit__fallback {
+  display: none;
+}
+.orbit__ring {
+  position: absolute;
+  inset: 0;
+}
+.orbit__card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 11rem;
+  padding: 0.55rem 0.6rem 0.5rem;
+  border: 1px solid var(--line);
+  background: rgb(0 0 0 / 0.88);
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  transition: border-color 0.25s ease;
+}
+.orbit__card.is-front {
+  border-color: var(--dim);
+}
+.orbit__card.is-selected {
+  border-color: var(--amber);
+}
+.orbit__art {
+  height: 7.4em;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.39rem;
+  line-height: 1.2;
+  color: var(--ash);
+  transition: color 0.25s ease;
+}
+.orbit__card.is-front .orbit__art,
+.orbit__card.is-selected .orbit__art {
+  color: var(--gold);
+}
+.orbit__label {
+  margin: 0.45rem 0 0;
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.orbit__label .chip {
+  margin-right: 0.3em;
+  font-size: 0.54rem;
+}
+/* celular: cards viram etiquetas (nome + status), a arte não caberia legível */
+@media (max-width: 640px) {
+  .orbit__card {
+    width: 8.5rem;
+    padding: 0.4rem 0.5rem;
+  }
+  .orbit__art {
+    display: none;
+  }
+  .orbit__label {
+    margin: 0;
+    font-size: 0.6rem;
+  }
+}
+.orbit__caption {
+  margin: 0.5rem 0 0;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  line-height: 1.5;
+  color: var(--ash);
+  text-align: center;
+}
+.orbit__hint {
+  margin: 0 0 0.75rem;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--ash);
+}
+.orbit__index {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.orbit__index li {
+  border-bottom: 1px solid var(--line);
+}
+.orbit__name {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0.55rem 0 0.55rem 2.2ch;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: clamp(0.95rem, 1.35vw, 1.2rem);
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--ash);
+  transition: color 0.2s ease;
+}
+.orbit__name::before {
+  content: '>';
+  position: absolute;
+  left: 0;
+  color: var(--amber);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.orbit__name:hover,
+.orbit__name:focus-visible {
+  color: var(--ink);
+}
+.orbit__name[aria-pressed='true'] {
+  color: #ffffff;
+}
+.orbit__name[aria-pressed='true']::before {
+  opacity: 1;
+}
+.orbit__name:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: 2px;
+}
+.orbit__w {
+  display: inline-block;
+  white-space: nowrap;
+}
+.orbit__c {
+  display: inline-block;
+  white-space: pre;
+  transform-origin: 50% 70%;
+}
+.orbit__detail {
+  min-height: 9.5rem;
+  margin-top: 1.25rem;
+}
+.orbit__info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.orbit__info[hidden] {
+  display: none;
+}
+
 /* ============ lab: pesquisa ao vivo ============ */
 .pane--research {
   container-type: inline-size;
@@ -929,6 +1167,169 @@ main,
 }
 .term__line:focus-within {
   box-shadow: inset 2px 0 0 var(--ink);
+}
+
+/* ============ computador antigo (CSS 3D) com o terminal na tela ============ */
+.rc {
+  max-width: 44rem;
+  margin: 1rem auto 0;
+  perspective: 1500px;
+  perspective-origin: 50% 35%;
+}
+.rc__body {
+  --rx: 0deg;
+  --ry: 0deg;
+  --d: 44px; /* profundidade do gabinete */
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transition: transform 0.7s cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+.rc__face {
+  position: relative;
+  transform-style: preserve-3d;
+  padding: 0.9rem 0.9rem 0;
+  border: 1px solid #3a3a3a;
+  border-radius: 12px 12px 8px 8px;
+  background: linear-gradient(180deg, #161616, #0b0b0b);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+.rc__screen {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px / 18px;
+  background: radial-gradient(120% 90% at 50% 40%, #0d0b08, #020202);
+  box-shadow: inset 0 0 0 1px #262626, inset 0 0 50px rgb(255 166 61 / 0.06);
+}
+/* linhas de varredura e borda escurecida do tubo */
+.rc__screen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: repeating-linear-gradient(180deg, rgb(255 255 255 / 0.025) 0 1px, transparent 1px 3px);
+  box-shadow: inset 0 0 34px rgb(0 0 0 / 0.85);
+  pointer-events: none;
+}
+.rc .term {
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+.rc .term__out {
+  min-height: 15rem;
+}
+.rc__chin {
+  display: flex;
+  align-items: center;
+  gap: 1.2ch;
+  padding: 0.8rem 0.3rem 0.95rem;
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  color: var(--ash);
+}
+.rc__led {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 6px var(--amber);
+}
+.rc__slot {
+  width: 32%;
+  height: 5px;
+  margin-left: auto;
+  border-radius: 3px;
+  background: #050505;
+  box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.9), 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.rc__side {
+  position: absolute;
+  background: #090909;
+  border: 1px solid #2a2a2a;
+  pointer-events: none;
+}
+.rc__side--l {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--d);
+  transform-origin: 0 50%;
+  transform: rotateY(90deg);
+}
+.rc__side--r {
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: var(--d);
+  transform-origin: 100% 50%;
+  transform: rotateY(-90deg);
+}
+.rc__side--t {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--d);
+  transform-origin: 50% 0;
+  transform: rotateX(-90deg);
+}
+.rc__side--b {
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: var(--d);
+  transform-origin: 50% 100%;
+  transform: rotateX(90deg);
+}
+.rc__stand {
+  width: 34%;
+  height: 16px;
+  margin: 0 auto;
+  border: 1px solid #2a2a2a;
+  border-top: 0;
+  background: #0c0c0c;
+  clip-path: polygon(14% 0, 86% 0, 100% 100%, 0 100%);
+}
+.rc__dock {
+  justify-content: center;
+  margin-top: 1rem;
+  border: 1px solid var(--line);
+}
+@media (max-width: 640px) {
+  .rc__body {
+    --d: 26px;
+  }
+  .rc__face {
+    padding: 0.6rem 0.6rem 0;
+  }
+  .rc .term__out {
+    min-height: 12rem;
+  }
+}
+/* tela liga (uma vez, quando aparece): linha que abre até a imagem inteira */
+@media (prefers-reduced-motion: no-preference) {
+  .rc.is-booting .term {
+    animation: crt-on 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+}
+@keyframes crt-on {
+  0% {
+    opacity: 0.4;
+    transform: scale(0.55, 0.01);
+    filter: brightness(4);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1, 0.015);
+    filter: brightness(3);
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
+}
+.is-still .rc.is-booting .term {
+  animation: none;
 }
 
 .mc {
@@ -1687,6 +2088,41 @@ html.lang-ask .gate {
 .det-feature__intro {
   max-width: 50ch;
   color: var(--ink);
+}
+/* texto censurado (scripts/redact.ts): letra transparente no lugar + ponto ou traço por cima */
+.rd__w {
+  display: inline-block;
+  white-space: nowrap;
+}
+.rd__c {
+  position: relative;
+  transition: color 0.18s ease;
+}
+.rd__c.is-m {
+  color: transparent;
+}
+.rd__c.is-m::after {
+  content: '';
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  top: 52%;
+  height: 0.12em;
+  min-height: 2px;
+  background: #4a4a4a;
+}
+.rd__c.is-m.is-dot::after {
+  left: 50%;
+  right: auto;
+  width: 0.2em;
+  height: 0.2em;
+  min-width: 3px;
+  min-height: 3px;
+  transform: translate(-50%, -25%);
+  border-radius: 50%;
+}
+.rd__c.is-f {
+  color: var(--amber);
 }
 .det-feature__specs {
   display: grid;

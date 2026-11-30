@@ -23,13 +23,32 @@ const r = t.research;
 
     <Pane id="games" title={t.play.title} index={8} class="pane--games">
       <p class="muted small">{t.play.text}</p>
-      <div class="term" data-term>
-        <div class="term__out" data-term-out role="log" aria-live="polite" data-lenis-prevent></div>
-        <form class="term__line" data-term-form action="#" autocomplete="off">
-          <label for="term-input">kel@orbit:~$</label>
-          <input id="term-input" data-term-input type="text" maxlength="80" spellcheck="false" autocapitalize="off" enterkeyhint="send" />
-        </form>
-        <div class="term__quick">
+      {/* terminal dentro de um computador antigo em CSS 3D (scripts/retro.ts inclina com o mouse) */}
+      <div class="rc" data-term data-rc>
+        <div class="rc__body" data-rc-body>
+          <div class="rc__face">
+            <div class="rc__screen">
+              <div class="term">
+                <div class="term__out" data-term-out role="log" aria-live="polite" data-lenis-prevent></div>
+                <form class="term__line" data-term-form action="#" autocomplete="off">
+                  <label for="term-input">kel@orbit:~$</label>
+                  <input id="term-input" data-term-input type="text" maxlength="80" spellcheck="false" autocapitalize="off" enterkeyhint="send" />
+                </form>
+              </div>
+            </div>
+            <div class="rc__chin" aria-hidden="true">
+              <span class="rc__led"></span>
+              <span class="rc__badge">kel</span>
+              <span class="rc__slot"></span>
+            </div>
+            <span class="rc__side rc__side--l" aria-hidden="true"></span>
+            <span class="rc__side rc__side--r" aria-hidden="true"></span>
+            <span class="rc__side rc__side--t" aria-hidden="true"></span>
+            <span class="rc__side rc__side--b" aria-hidden="true"></span>
+          </div>
+          <div class="rc__stand" aria-hidden="true"></div>
+        </div>
+        <div class="term__quick rc__dock">
           {t.play.quick.map((q) => (
             <button type="button" class={q.cmd === 'help' ? 'btn' : 'btn btn--primary'} data-term-cmd={q.cmd} data-scramble>{q.label}</button>
           ))}
