@@ -31,9 +31,9 @@ const introSegs = split(d.intro);
 
       {/* TV de tubo em CSS 3D: canal 1 = caso do dia, canal 2 = terminal com os jogos (scripts/tv.ts).
           Tela com tamanho fixo (cada canal rola por dentro), lente de barril (filtro SVG abaixo) e chiado. */}
-      <svg class="tv__defs" width="0" height="0" aria-hidden="true" focusable="false">
+      <svg class="tv__defs" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="0" height="0" aria-hidden="true" focusable="false">
         <filter id="tv-bulge" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
-          <feImage href="/crt-bulge.png" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map" />
+          <feImage href="/crt-bulge.png" xlink:href="/crt-bulge.png" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map" />
           <feDisplacementMap in="SourceGraphic" in2="map" scale="0.05" xChannelSelector="R" yChannelSelector="G" />
         </filter>
       </svg>
@@ -41,6 +41,16 @@ const introSegs = split(d.intro);
         <div class="tv__rig" data-tv-body>
           <div class="tv__antenna" aria-hidden="true"><span></span><span></span></div>
           <div class="tv__box">
+            {/* laterais e tubo vêm antes da frente: se o navegador achatar o 3D, a frente fica por cima */}
+            <div class="tv__tube" aria-hidden="true">
+              <span class="tv__face tv__face--l"></span>
+              <span class="tv__face tv__face--r"></span>
+              <span class="tv__face tv__face--t"></span>
+            </div>
+            <span class="tv__face tv__face--l" aria-hidden="true"></span>
+            <span class="tv__face tv__face--r" aria-hidden="true"></span>
+            <span class="tv__face tv__face--t" aria-hidden="true"></span>
+            <span class="tv__face tv__face--b" aria-hidden="true"></span>
             <div class="tv__front">
               <div class="tv__bezel">
                 <div class="tv__screen" data-tv-screen>
@@ -128,18 +138,6 @@ const introSegs = split(d.intro);
                 <div class="tv__knobs" aria-hidden="true"><span class="tv__knob" data-tv-knob></span><span class="tv__knob tv__knob--small"></span></div>
                 <p class="tv__brand" aria-hidden="true"><span class="tv__led"></span>kel</p>
               </div>
-            </div>
-            <span class="tv__face tv__face--l" aria-hidden="true"></span>
-            <span class="tv__face tv__face--r" aria-hidden="true"></span>
-            <span class="tv__face tv__face--t" aria-hidden="true"></span>
-            <span class="tv__face tv__face--b" aria-hidden="true"></span>
-            <span class="tv__face tv__face--back" aria-hidden="true"></span>
-            <div class="tv__tube" aria-hidden="true">
-              <span class="tv__face tv__face--l"></span>
-              <span class="tv__face tv__face--r"></span>
-              <span class="tv__face tv__face--t"></span>
-              <span class="tv__face tv__face--b"></span>
-              <span class="tv__face tv__face--back"></span>
             </div>
           </div>
           <div class="tv__legs" aria-hidden="true"><span></span><span></span></div>

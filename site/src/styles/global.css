@@ -1159,7 +1159,7 @@ main,
   max-width: 50rem;
   padding: 5rem 1rem 2.5rem;
   perspective: 1700px;
-  perspective-origin: 40% 20%;
+  perspective-origin: 50% -10%;
 }
 .tv__rig {
   --rx: 0deg;
@@ -1174,9 +1174,12 @@ main,
   position: relative;
   transform-style: preserve-3d;
 }
-/* frente: moldura grossa de plástico, tela à esquerda, painel de controle à direita */
+/* frente: moldura grossa de plástico, tela à esquerda, painel de controle à direita.
+   z-index: contexto próprio (os efeitos da tela não vazam para o 3D) e, se o navegador achatar
+   o 3D, a frente fica por cima das laterais */
 .tv__front {
   position: relative;
+  z-index: 2;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 6.5rem;
   gap: 1rem;
@@ -1204,6 +1207,7 @@ main,
 }
 .tv__screen {
   position: relative;
+  isolation: isolate;
   height: var(--screen-h);
   overflow: hidden;
   border-radius: 34px / 40px;
@@ -1216,18 +1220,34 @@ main,
   inset: 0;
   filter: url(#tv-bulge);
   color: #f6e8cf;
-  font-family: var(--mono);
-  font-stretch: 78%;
-  letter-spacing: 0.01em;
+  /* VT323: letra de terminal antigo; japonês cai na fonte do sistema */
+  font-family: 'VT323', var(--mono);
+  font-size: 1.3rem;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
   /* fósforo: brilho + cores levemente desalinhadas, como num tubo */
   text-shadow:
     0.05em 0 0 rgb(255 70 40 / 0.3),
     -0.05em 0 0 rgb(70 170 255 / 0.25),
     0 0 0.5em rgb(255 166 61 / 0.35);
 }
-.tv__picture :where(*) {
+/* a fonte da TV vale para tudo na tela (os blocos do detetive e do terminal têm fonte própria) */
+.tv .tv__picture * {
   font-family: inherit;
-  font-stretch: inherit;
+}
+/* tudo dentro da tela em tamanhos relativos à fonte da TV (VT323 é pequena: precisa de corpo maior) */
+.tv__picture :is(.det, .term, .det__situation, .det__steps, .det__answers, .det__row, .term__row, .term__line, .det__form, .tv__note, .mc__help, .mc__msg, .mc__score, .mc__level) {
+  font-size: 1em;
+  line-height: 1.3;
+}
+.tv__picture :is(.det__meta, .det__clock, .det__note, .det__h, .det__count, .btn, .det__status) {
+  font-size: 0.9em;
+}
+.tv__picture .det__title {
+  font-size: 1.35em;
+}
+.tv__picture .btn {
+  padding: 0.15rem 0.25rem;
 }
 .tv__ch {
   height: 100%;
@@ -1278,8 +1298,7 @@ main,
   z-index: 4;
   width: 100%;
   height: 100%;
-  opacity: 0.09;
-  mix-blend-mode: screen;
+  opacity: 0.075;
   image-rendering: pixelated;
   pointer-events: none;
 }
@@ -1503,30 +1522,29 @@ main,
   pointer-events: none;
   backface-visibility: hidden;
 }
+/* cada face fica do lado de fora da dobra e gira para trás, com o lado bom virado para fora
+   (backface-visibility esconde a face quando ela está de costas para a câmera) */
 .tv__box > .tv__face--l,
 .tv__box > .tv__face--r {
   top: 0;
   bottom: 0;
   width: var(--d);
-  background: linear-gradient(90deg, #26231f, #171512 85%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
 }
 .tv__box > .tv__face--l {
-  left: 0;
-  transform-origin: 0 50%;
-  transform: rotateY(90deg);
-  border-radius: 20px 0 0 20px;
-  background: linear-gradient(270deg, #1d1b18, #2b2823);
-}
-.tv__box > .tv__face--r {
-  right: 0;
+  left: calc(var(--d) * -1);
   transform-origin: 100% 50%;
   transform: rotateY(-90deg);
-  border-radius: 0 20px 20px 0;
-  /* respiros perto do fundo */
+  background: linear-gradient(90deg, #141210, #26231f);
+}
+.tv__box > .tv__face--r {
+  right: calc(var(--d) * -1);
+  transform-origin: 0 50%;
+  transform: rotateY(90deg);
+  /* frente clara, fundo escuro; respiros perto do fundo */
   background:
-    repeating-linear-gradient(180deg, transparent 0 9px, rgb(0 0 0 / 0.45) 9px 12px) right 12% top 22% / 26% 56% no-repeat,
-    linear-gradient(90deg, #2a2722, #181613 90%);
+    repeating-linear-gradient(180deg, transparent 0 9px, rgb(0 0 0 / 0.45) 9px 12px) right 14% top 22% / 26% 56% no-repeat,
+    linear-gradient(90deg, #2e2a25, #191714 92%);
+  box-shadow: inset 2px 0 0 rgb(255 255 255 / 0.06);
 }
 .tv__box > .tv__face--t,
 .tv__box > .tv__face--b {
@@ -1535,26 +1553,20 @@ main,
   height: var(--d);
 }
 .tv__box > .tv__face--t {
-  top: 0;
-  transform-origin: 50% 0;
-  transform: rotateX(-90deg);
-  border-radius: 20px 20px 0 0;
-  /* topo pega a luz de cima; grade de respiro */
-  background:
-    repeating-linear-gradient(90deg, transparent 0 10px, rgb(0 0 0 / 0.4) 10px 13px) center 70% / 50% 30% no-repeat,
-    linear-gradient(0deg, #2a2722, #3d3831);
-}
-.tv__box > .tv__face--b {
-  bottom: 0;
+  top: calc(var(--d) * -1);
   transform-origin: 50% 100%;
   transform: rotateX(90deg);
-  background: #0f0e0c;
+  /* topo pega a luz de cima; grade de respiro */
+  background:
+    repeating-linear-gradient(90deg, transparent 0 10px, rgb(0 0 0 / 0.4) 10px 13px) center 30% / 50% 30% no-repeat,
+    linear-gradient(0deg, #46413a, #2c2924);
+  box-shadow: inset 0 -2px 0 rgb(255 255 255 / 0.08);
 }
-.tv__box > .tv__face--back {
-  inset: 0;
-  transform: translateZ(calc(var(--d) * -1));
-  border-radius: 20px;
-  background: #141210;
+.tv__box > .tv__face--b {
+  bottom: calc(var(--d) * -1);
+  transform-origin: 50% 0;
+  transform: rotateX(-90deg);
+  background: #0f0e0c;
 }
 .tv__tube {
   position: absolute;
@@ -1571,41 +1583,27 @@ main,
   top: 0;
   bottom: 0;
   width: var(--t);
-  background: linear-gradient(90deg, #1e1c19, #121110);
 }
 .tv__tube > .tv__face--l {
-  left: 0;
-  transform-origin: 0 50%;
-  transform: rotateY(90deg);
-}
-.tv__tube > .tv__face--r {
-  right: 0;
+  left: calc(var(--t) * -1);
   transform-origin: 100% 50%;
   transform: rotateY(-90deg);
+  background: linear-gradient(90deg, #11100e, #1e1c19);
 }
-.tv__tube > .tv__face--t,
-.tv__tube > .tv__face--b {
+.tv__tube > .tv__face--r {
+  right: calc(var(--t) * -1);
+  transform-origin: 0 50%;
+  transform: rotateY(90deg);
+  background: linear-gradient(90deg, #211f1b, #121110);
+}
+.tv__tube > .tv__face--t {
+  top: calc(var(--t) * -1);
   left: 0;
   right: 0;
   height: var(--t);
-}
-.tv__tube > .tv__face--t {
-  top: 0;
-  transform-origin: 50% 0;
-  transform: rotateX(-90deg);
-  background: linear-gradient(0deg, #1f1d1a, #2e2a25);
-}
-.tv__tube > .tv__face--b {
-  bottom: 0;
   transform-origin: 50% 100%;
   transform: rotateX(90deg);
-  background: #0e0d0b;
-}
-.tv__tube > .tv__face--back {
-  inset: 0;
-  transform: translateZ(calc(var(--t) * -1));
-  border-radius: 14px;
-  background: #11100e;
+  background: linear-gradient(0deg, #34302a, #1f1d1a);
 }
 /* antena em cima, no meio da profundidade */
 .tv__antenna {

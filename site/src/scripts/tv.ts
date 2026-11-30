@@ -141,7 +141,7 @@ export function mountTv(tv: HTMLElement, reduced: boolean): void {
   // ---------- inclinação ----------
   const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
   // vista de cima e de lado: dá para ver o topo e a lateral do gabinete
-  const rest = fine ? { rx: -9, ry: -24 } : { rx: -6, ry: -12 };
+  const rest = fine ? { rx: -10, ry: -22 } : { rx: -6, ry: -12 };
   const set = (rx: number, ry: number) => {
     body.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
     body.style.setProperty('--ry', `${ry.toFixed(2)}deg`);
