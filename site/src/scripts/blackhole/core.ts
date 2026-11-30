@@ -178,6 +178,26 @@ export interface Camera {
   mx?: number;
   my?: number;
   mouseK?: number;
+  /** há a camada 3D low poly por baixo: disco ASCII fica esparso e caracteres orbitam em volta */
+  lowpoly?: boolean;
+}
+
+/** valores de câmera e da animação inicial, iguais aos do frame() (a camada 3D usa os mesmos) */
+export function camState(t: number, cam: Camera) {
+  const camK = smooth(smooth((t - FLASH) * 0.3) / 2.6);
+  const diskOn = smooth((t - 5.0) / 2.0);
+  return {
+    camK,
+    zoom: (1 + 0.28 * camK) * cam.zoom,
+    inc: INC + 0.09 * camK,
+    yShift: 0.02 * camK,
+    w: spin(t),
+    flash: Math.exp(-(((t - FLASH) / 0.22) ** 2)),
+    ringK: smooth((t - 0.3) / 2.2),
+    diskOn,
+    diskFade: smooth((t - 5.0) / 0.8),
+    span: R0 + diskOn * (R_OUT * 1.1 - R0),
+  };
 }
 
 const LENS = 0.45; // força da lente gravitacional do cursor
@@ -255,6 +275,7 @@ export function frame(t: number, g: Grid, cam: Camera, pulses: readonly Pulse[] 
   const sinT = Math.sin(TILT);
   const cosT = Math.cos(TILT);
 
+  const sparse = !!cam.lowpoly;
   const mk = cam.mouseK ?? 0;
   const mx = cam.mx ?? 0;
   const my = cam.my ?? 0;
@@ -336,6 +357,9 @@ export function frame(t: number, g: Grid, cam: Camera, pulses: readonly Pulse[] 
       }
     }
 
+    // com a camada 3D por baixo: só parte das células do disco/brilho vira caractere (a geometria
+    // aparece entre eles); o anel de fótons e a onda de choque continuam inteiros
+    if (heat > 0.07 && sparse && !isRing && rk > 0.42 + 0.25 * flash) heat = 0;
     if (heat > 0.07) {
       let level = Math.floor(heat * 3.6);
       if (level > 3) level = 3;
@@ -400,5 +424,62 @@ export function frame(t: number, g: Grid, cam: Camera, pulses: readonly Pulse[] 
       }
     }
     out[k] = 0;
+  }
+
+  if (sparse) orbiters(t, g, cam, zoom, inc, w, diskOn, flash);
+}
+
+// ---------- caracteres orbitando em volta do buraco 3D ----------
+// anel de detritos por fora do disco + fluxo espiralando para dentro; atrás da sombra somem
+const ORB_GLYPHS = ['*', '+', 'o', '0', 'x', '.', ':', '%', '@', '~'].map((c) => AT.get(c) ?? DOT);
+const N_RING = 70;
+const N_FALL = 34;
+const orbSeed = Float32Array.from({ length: (N_RING + N_FALL) * 3 }, (_, i) => hash01(i * 17 + 3, i * 31 + 11));
+
+function orbiters(t: number, g: Grid, cam: Camera, zoom: number, inc: number, w: number, diskOn: number, flash: number): void {
+  const holeK = cam.mode === 1 ? (cam.holeK ?? 1) : 1;
+  const vis = diskOn * holeK;
+  if (vis < 0.05) return;
+  const { cols, rows, halfW, out } = g;
+  const ci = Math.cos(inc);
+  const cT = Math.cos(TILT);
+  const sT = Math.sin(TILT);
+  const camK = smooth(smooth((t - FLASH) * 0.3) / 2.6);
+  for (let n = 0; n < N_RING + N_FALL; n++) {
+    const a0 = orbSeed[n * 3]!;
+    const b0 = orbSeed[n * 3 + 1]!;
+    const c0 = orbSeed[n * 3 + 2]!;
+    let rho: number;
+    let life = 1;
+    if (n < N_RING) {
+      rho = R_OUT * (1.08 + 1.1 * a0);
+    } else {
+      // cai do lado de fora até a borda interna e recomeça
+      const period = 5 + 4 * b0;
+      const ph = ((t / period + a0) % 1 + 1) % 1;
+      rho = R_OUT * 2.2 - (R_OUT * 2.2 - R_IN) * ph * ph;
+      life = Math.min(1, ph * 6, (1 - ph) * 8);
+    }
+    const omega = w * Math.pow(R_IN / rho, 1.5) * 1.6;
+    const phi = b0 * TAU - omega * t * 1.4;
+    const u = rho * Math.cos(phi);
+    const vd = rho * Math.sin(phi);
+    const v = vd * ci;
+    const sx = u * cT - v * sT;
+    const sy = u * sT + v * cT;
+    // atrás da sombra: escondido
+    if (vd < 0 && Math.hypot(sx, sy) < R0 * 1.02) continue;
+    const X = cam.cx + zoom * sx;
+    const Y = cam.cy - 0.02 * camK + zoom * sy;
+    const i = Math.round((X / halfW + 1) * (cols / 2) - 0.5);
+    const j = Math.round((Y + 1) * (rows / 2) - 0.5);
+    if (i < 0 || j < 0 || i >= cols || j >= rows) continue;
+    const k = j * cols + i;
+    const glyph = ORB_GLYPHS[Math.floor((c0 * 997 + t * (n < N_RING ? 0.6 : 2.2)) % ORB_GLYPHS.length)]!;
+    const heatT = Math.min(1, Math.pow(R_IN / rho, 1.2) + 0.15);
+    const tag = heatT > 0.75 ? 4 : heatT > 0.45 ? 3 : 2;
+    const lum = Math.min(1.2, (0.55 + 0.5 * c0) * vis * life * (1 + flash));
+    if (lum < 0.08) continue;
+    out[k] = encode(glyph, 1 + tag, lum);
   }
 }

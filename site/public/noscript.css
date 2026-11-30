@@ -6,3 +6,8 @@
 .det {
   display: none;
 }
+
+/* TV (detetive + terminal) precisa de JS */
+.tv {
+  display: none;
+}

@@ -5,7 +5,6 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ScrambleTextPlugin } from 'gsap/ScrambleTextPlugin';
 import Lenis from 'lenis';
 import { mountBlackHole, type BlackHole } from './blackhole/host';
-import { buildTrace, buildGrids, paintGrids, type Grids } from './mdp';
 import { mountTerminal } from './terminal';
 import { mountDetective } from './detective';
 import { revealEmail } from './email';
@@ -13,7 +12,7 @@ import { initInteractions } from './interact';
 import { mountOrbit } from './orbit/orbit';
 import { mountPortrait } from './portrait';
 import { mountRedact } from './redact';
-import { mountRetro } from './retro';
+import { mountTv } from './tv';
 import type { Lang } from './games/kit';
 
 gsap.registerPlugin(ScrollTrigger, ScrambleTextPlugin);
@@ -93,9 +92,9 @@ export function start(): void {
     gsap.ticker.lagSmoothing(0);
   }
 
-  // ---------- foto em pontos ----------
+  // ---------- foto em pixels (com botão para a foto original) ----------
   const portrait = $('[data-portrait]');
-  if (portrait) mountPortrait(portrait, reduced);
+  if (portrait) mountPortrait(portrait, $<HTMLButtonElement>('[data-portrait-toggle]'), reduced);
 
   // ---------- projetos em órbita do buraco negro 3D ----------
   const orbitEl = $('[data-orbit]');
@@ -339,7 +338,7 @@ export function start(): void {
   }
 
   if (canvas && bhWrap) {
-    mountBlackHole(canvas, reduced)
+    mountBlackHole(canvas, $<HTMLCanvasElement>('#bh3d'), reduced)
       .then((bh) => {
         bhApi = bh;
         if (document.documentElement.classList.contains('is-still')) bh.pause(true); // pausa salva
@@ -462,67 +461,10 @@ export function start(): void {
     initInteractions(() => bhApi);
   }
 
-  // ---------- lab: diversidade máxima rodando em loop ----------
-  const research = $('[data-mdp]');
-  if (research) {
-    const { pts, states } = buildTrace();
-    const mdpCanvas = $<HTMLCanvasElement>('[data-mdp-canvas]', research)!;
-    const css = getComputedStyle(document.documentElement);
-    const v = (name: string) => css.getPropertyValue(name).trim();
-    const style: Record<keyof Grids, [string, number]> = {
-      edges: [v('--dim'), 400],
-      pts: [v('--ash'), 400],
-      sel: ['#ffffff', 700],
-      out: [v('--red'), 700],
-      in: [v('--amber'), 700],
-    };
-    let current: Grids | null = null;
-    const paint = () => current && paintGrids(mdpCanvas, current, style);
-    // redesenha quando o painel muda de tamanho e quando a fonte chega
-    new ResizeObserver(paint).observe(mdpCanvas);
-    void document.fonts.ready.then(paint);
-    const fEl = $('[data-mdp-f]', research)!;
-    const stepEl = $('[data-mdp-step]', research)!;
-    const barEl = $('[data-mdp-bar]', research)!;
-    const show = (i: number) => {
-      const s = states[i]!;
-      current = buildGrids(pts, s);
-      paint();
-      fEl.textContent = s.f.toFixed(3);
-      stepEl.textContent = `${i}/${states.length - 1}`;
-      const filled = Math.round((i / (states.length - 1)) * 16);
-      barEl.textContent = `[${'#'.repeat(filled)}${'.'.repeat(16 - filled)}]`;
-    };
-    if (reduced) show(states.length - 1);
-    else {
-      let i = 0;
-      let timer = 0;
-      let visible = false;
-      const still = () => document.documentElement.classList.contains('is-still');
-      const tick = () => {
-        if (still()) return;
-        show(i);
-        const last = i === states.length - 1;
-        i = last ? 0 : i + 1;
-        timer = window.setTimeout(tick, last ? 2600 : 750);
-      };
-      // só roda quando está na tela e sem pausa
-      new IntersectionObserver(([e]) => {
-        clearTimeout(timer);
-        visible = !!e?.isIntersecting;
-        if (visible) tick();
-      }).observe(research);
-      document.addEventListener('kel:motion', () => {
-        clearTimeout(timer);
-        if (visible) tick();
-      });
-      show(0);
-    }
-  }
-
-  // ---------- terminal (dentro do computador antigo) ----------
+  // ---------- TV de tubo: detetive (canal 1) e terminal com jogos (canal 2) ----------
+  const tv = $('[data-tv]');
+  if (tv) mountTv(tv, reduced);
   const term = $('[data-term]');
-  if (term?.matches('[data-rc]')) mountRetro(term, reduced);
   if (term) {
     const names = $$('.card__title').map((n) => n.textContent ?? '');
     mountTerminal(term, lang, names);
@@ -719,7 +661,7 @@ export function start(): void {
   document.addEventListener('keydown', (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     const el = e.target as HTMLElement;
-    if (el.closest('input, textarea, select, .mc, .term, .rc')) return;
+    if (el.closest('input, textarea, select, .mc, .term, .tv')) return;
     if (!/^[0-9]$/.test(e.key)) return;
     const id = tabIds[Number(e.key)];
     if (id) goTo(id);

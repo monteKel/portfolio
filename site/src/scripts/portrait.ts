@@ -1,13 +1,14 @@
-// Retrato em pontos: a foto vira uma grade de pontos (tamanho e cor pelo brilho). O cursor (ou o
-// dedo) é uma esfera que empurra os pontos para a borda e amplia os do meio, como uma lente;
-// soltos, voltam para o lugar com mola. A <img> continua lá por baixo (texto alternativo).
+// Foto em pixels: a foto vira um mosaico de quadradinhos coloridos (cor média de cada célula).
+// O cursor (ou o dedo) é uma esfera que empurra os pixels para a borda e amplia os do meio, como
+// uma lente; soltos, voltam para o lugar com mola. O botão embaixo alterna para a foto original.
+// A <img> continua lá por baixo (texto alternativo e tamanho da caixa).
 
 const GAP = 4; // px CSS entre centros
-const BUCKETS = ['#4a4a4a', '#8c8c8c', '#e6e6e6', '#fff6e3'];
+const SIZE = 3.3; // lado do quadradinho (sobra uma linha fina entre eles)
 
-type Dot = { hx: number; hy: number; x: number; y: number; vx: number; vy: number; r: number; b: number };
+type Px = { hx: number; hy: number; x: number; y: number; vx: number; vy: number; c: string };
 
-export function mountPortrait(box: HTMLElement, reduced: boolean): void {
+export function mountPortrait(box: HTMLElement, toggle: HTMLButtonElement | null, reduced: boolean): void {
   const img = box.querySelector('img');
   if (!img) return;
   const canvas = document.createElement('canvas');
@@ -16,7 +17,7 @@ export function mountPortrait(box: HTMLElement, reduced: boolean): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  let dots: Dot[] = [];
+  let pxs: Px[] = [];
   let W = 0;
   let H = 0;
   let dpr = 1;
@@ -25,6 +26,7 @@ export function mountPortrait(box: HTMLElement, reduced: boolean): void {
   let py = 0;
   let pull = 0; // 0 = sem cursor, 1 = cursor em cima (suavizado)
   let pullT = 0;
+  let photo = false;
 
   function build() {
     W = box.clientWidth;
@@ -48,87 +50,56 @@ export function mountPortrait(box: HTMLElement, reduced: boolean): void {
     } catch {
       return; // imagem de outra origem (não deveria acontecer: é do próprio site)
     }
-    const old = dots;
-    dots = [];
+    const first = !pxs.length;
+    pxs = [];
     const ox = (W - (cols - 1) * GAP) / 2;
     const oy = (H - (rows - 1) * GAP) / 2;
-    // a foto tem fundo claro (rua): uma elipse em volta da cabeça apaga o fundo e o contraste
-    // é esticado só com o rosto
-    const lum: number[] = [];
-    const mask: number[] = [];
-    const inside: number[] = [];
     for (let j = 0; j < rows; j++) {
       for (let i = 0; i < cols; i++) {
         const k = (j * cols + i) * 4;
-        const l = (0.2126 * data[k]! + 0.7152 * data[k + 1]! + 0.0722 * data[k + 2]!) / 255;
-        // elipse da cabeça (some o fundo) e elipse do rosto (base do contraste)
-        const ex = (i / cols - 0.5) / 0.31;
-        const ey = (j / rows - 0.44) / 0.42;
-        const e = ex * ex + ey * ey;
-        const m = 1 - Math.min(1, Math.max(0, (e - 0.75) / 0.45));
-        const fx = (i / cols - 0.5) / 0.19;
-        const fy = (j / rows - 0.5) / 0.24;
-        lum.push(l);
-        mask.push(0.06 + 0.94 * m);
-        if (fx * fx + fy * fy < 1) inside.push(l);
-      }
-    }
-    inside.sort((a, b) => a - b);
-    const lo = inside[Math.floor(inside.length * 0.05)] ?? 0;
-    const hi = inside[Math.floor(inside.length * 0.97)] ?? 1;
-    for (let j = 0; j < rows; j++) {
-      for (let i = 0; i < cols; i++) {
-        const n = j * cols + i;
-        const v = Math.min(1, Math.max(0, (lum[n]! - lo) / Math.max(0.05, hi - lo))) ** 1.45 * mask[n]!;
-        if (v < 0.06) continue;
         const hx = ox + i * GAP;
         const hy = oy + j * GAP;
-        dots.push({ hx, hy, x: hx, y: hy, vx: 0, vy: 0, r: 0.35 + v * GAP * 0.52, b: v < 0.3 ? 0 : v < 0.55 ? 1 : v < 0.9 ? 2 : 3 });
+        pxs.push({ hx, hy, x: hx, y: hy, vx: 0, vy: 0, c: `rgb(${data[k]},${data[k + 1]},${data[k + 2]})` });
       }
     }
-    // primeira vez: os pontos chegam espalhados e se juntam
-    if (!old.length && !reduced) {
-      for (const d of dots) {
+    // primeira vez: os pixels chegam espalhados e se juntam
+    if (first && !reduced) {
+      for (const p of pxs) {
         const a = Math.random() * Math.PI * 2;
-        const m = 10 + Math.random() * 30;
-        d.x += Math.cos(a) * m;
-        d.y += Math.sin(a) * m;
+        const m = 8 + Math.random() * 26;
+        p.x += Math.cos(a) * m;
+        p.y += Math.sin(a) * m;
       }
     }
   }
 
+  const radius = () => Math.max(W, H) * 0.26;
   function draw() {
     ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx!.clearRect(0, 0, W, H);
-    const R = Math.max(W, H) * 0.26;
-    for (let b = 0; b < BUCKETS.length; b++) {
-      ctx!.fillStyle = BUCKETS[b]!;
-      ctx!.beginPath();
-      for (const d of dots) {
-        if (d.b !== b) continue;
-        let r = d.r;
-        if (pull > 0.01) {
-          const dist = Math.hypot(d.hx - px, d.hy - py);
-          if (dist < R) r *= 1 + 0.9 * pull * (1 - dist / R) ** 1.5; // lente: o meio cresce
-        }
-        ctx!.moveTo(d.x + r, d.y);
-        ctx!.arc(d.x, d.y, r, 0, Math.PI * 2);
+    const R = radius();
+    for (const p of pxs) {
+      let s = SIZE;
+      if (pull > 0.01) {
+        const dist = Math.hypot(p.hx - px, p.hy - py);
+        if (dist < R) s *= 1 + 0.9 * pull * (1 - dist / R) ** 1.5; // lente: o meio cresce
       }
-      ctx!.fill();
+      ctx!.fillStyle = p.c;
+      ctx!.fillRect(p.x - s / 2, p.y - s / 2, s, s);
     }
   }
 
   function step(): boolean {
     pull += (pullT - pull) * 0.15;
     if (Math.abs(pullT - pull) < 0.002) pull = pullT;
-    const R = Math.max(W, H) * 0.26;
+    const R = radius();
     let energy = Math.abs(pullT - pull);
-    for (const d of dots) {
-      let tx = d.hx;
-      let ty = d.hy;
+    for (const p of pxs) {
+      let tx = p.hx;
+      let ty = p.hy;
       if (pull > 0.01) {
-        const dx = d.hx - px;
-        const dy = d.hy - py;
+        const dx = p.hx - px;
+        const dy = p.hy - py;
         const dist = Math.hypot(dx, dy) || 1;
         if (dist < R) {
           // esfera: empurra para fora, mais forte perto do centro
@@ -137,13 +108,13 @@ export function mountPortrait(box: HTMLElement, reduced: boolean): void {
           ty += (dy / dist) * push;
         }
       }
-      d.vx = (d.vx + (tx - d.x) * 0.14) * 0.78;
-      d.vy = (d.vy + (ty - d.y) * 0.14) * 0.78;
-      d.x += d.vx;
-      d.y += d.vy;
-      energy += Math.abs(d.vx) + Math.abs(d.vy) + Math.abs(tx - d.x) * 0.1;
+      p.vx = (p.vx + (tx - p.x) * 0.14) * 0.78;
+      p.vy = (p.vy + (ty - p.y) * 0.14) * 0.78;
+      p.x += p.vx;
+      p.y += p.vy;
+      energy += Math.abs(p.vx) + Math.abs(p.vy) + Math.abs(tx - p.x) * 0.1;
     }
-    return energy > 0.05 * Math.max(1, dots.length / 50);
+    return energy > 0.05 * Math.max(1, pxs.length / 50);
   }
 
   let visible = false;
@@ -151,10 +122,10 @@ export function mountPortrait(box: HTMLElement, reduced: boolean): void {
     raf = 0;
     const moving = step();
     draw();
-    if ((moving || pullT > 0) && visible && !document.hidden) raf = requestAnimationFrame(tick);
+    if ((moving || pullT > 0) && visible && !document.hidden && !photo) raf = requestAnimationFrame(tick);
   }
   const wake = () => {
-    if (!raf && visible && !reduced) raf = requestAnimationFrame(tick);
+    if (!raf && visible && !reduced && !photo) raf = requestAnimationFrame(tick);
   };
 
   const move = (e: PointerEvent) => {
@@ -171,21 +142,36 @@ export function mountPortrait(box: HTMLElement, reduced: boolean): void {
     wake();
   };
 
+  // foto original / pixels
+  if (toggle) {
+    toggle.addEventListener('click', () => {
+      photo = !photo;
+      box.classList.toggle('is-photo', photo);
+      toggle.setAttribute('aria-pressed', String(photo));
+      toggle.textContent = (photo ? toggle.dataset['pixels'] : toggle.dataset['photo']) ?? '';
+      if (!photo) {
+        draw();
+        wake();
+      }
+    });
+  }
+
   const start = () => {
     build();
-    if (!dots.length) return;
+    if (!pxs.length) return;
     box.append(canvas);
     box.classList.add('has-dots');
-    draw();
+    if (toggle) toggle.hidden = false;
     if (reduced) {
-      // sem movimento: pontos já no lugar, sem lente
-      for (const d of dots) {
-        d.x = d.hx;
-        d.y = d.hy;
+      // sem movimento: pixels já no lugar, sem lente
+      for (const p of pxs) {
+        p.x = p.hx;
+        p.y = p.hy;
       }
       draw();
       return;
     }
+    draw();
     canvas.addEventListener('pointermove', move);
     canvas.addEventListener('pointerdown', move);
     canvas.addEventListener('pointerleave', leave);

@@ -1,7 +1,6 @@
 ---
 import type { Dict } from '../data/content';
 import Pane from './Pane.astro';
-import { split } from '../lib/split';
 interface Props { t: Dict }
 const { t } = Astro.props;
 const p = t.projects;
@@ -18,61 +17,43 @@ const items = p.items.map((it) => ({
   art: dedent(it.art),
   tags: it.tags.filter((g) => !isTodo(g)),
   links: it.links.filter((l) => l.href),
-  segs: split(it.name),
 }));
 ---
 <section class="sec" aria-label={p.title}>
   <Pane id="projects" title={p.title} index={6} class="pane--projects">
-    {/* órbita: só com JS (scripts/orbit). Sem JS fica a grade de cards logo abaixo. */}
+    {/* órbita em volta do buraco negro 3D: só com JS (scripts/orbit). Sem JS fica a grade de cards abaixo.
+        Clique num card: zoom nele e painel com as informações. */}
     <div class="orbit" data-orbit>
-      <div class="orbit__side">
+      <div class="orbit__stage" data-orbit-stage>
         <p class="orbit__hint">{p.hint}</p>
-        <ul class="orbit__index">
+        <div class="orbit__fallback" aria-hidden="true"></div>
+        <canvas class="orbit__hole" data-orbit-hole aria-hidden="true"></canvas>
+        <div class="orbit__ring">
           {items.map((it, i) => (
-            <li>
-              <button type="button" class="orbit__name" data-orbit-pick={i} aria-controls={`proj-${it.slug}`} aria-pressed={i === 0 ? 'true' : 'false'}>
-                <span class="sr">{it.name}</span>
-                <span class="orbit__chars" aria-hidden="true">{it.segs.map((s) => (
-                  <>{s.gap && ' '}<span class="orbit__w">{s.chars.map((c) => <span class="orbit__c">{c}</span>)}</span></>
-                ))}</span>
-              </button>
-            </li>
+            <button type="button" class="orbit__card" data-orbit-card={i} aria-controls={`proj-${it.slug}`} aria-expanded="false">
+              <span class="orbit__art" aria-hidden="true">{it.art}</span>
+              <span class="orbit__label"><span class="chip">{it.status}</span> {it.name}</span>
+            </button>
           ))}
-        </ul>
-        <div class="orbit__detail" aria-live="polite">
+        </div>
+        <div class="orbit__panel" data-orbit-panel>
           {items.map((it, i) => (
-            <article class="orbit__info" id={`proj-${it.slug}`} data-orbit-info={i} hidden={i !== 0}>
+            <article class="orbit__info" id={`proj-${it.slug}`} data-orbit-info={i} aria-labelledby={`proj-${it.slug}-t`} hidden>
               <p class="card__meta"><span class="chip">{it.status}</span> {it.year}</p>
-              <h3 class="sr">{it.name}</h3>
+              <h3 class="orbit__title" id={`proj-${it.slug}-t`} tabindex="-1">{it.name}</h3>
               <p class="card__line">{it.line}</p>
               {it.tags.length > 0 && <ul class="tags">{it.tags.map((g) => <li>{g}</li>)}</ul>}
-              {it.links.length > 0 && (
-                <p class="card__links">
-                  {it.links.map((l) => (
-                    <a class="btn" href={l.href!} target="_blank" rel="noopener noreferrer" data-scramble>{l.label}</a>
-                  ))}
-                </p>
-              )}
+              <p class="card__links">
+                {it.links.map((l) => (
+                  <a class="btn" href={l.href!} target="_blank" rel="noopener noreferrer" data-scramble>{l.label}</a>
+                ))}
+                <button type="button" class="btn orbit__close" data-orbit-close>{p.close}</button>
+              </p>
             </article>
           ))}
         </div>
       </div>
-
-      <div class="orbit__view">
-      <div class="orbit__stage" data-orbit-stage>
-        <div class="orbit__fallback" aria-hidden="true"></div>
-        <canvas class="orbit__hole" data-orbit-hole aria-hidden="true"></canvas>
-        <div class="orbit__ring" aria-hidden="true">
-          {items.map((it, i) => (
-            <div class="orbit__card" data-orbit-card={i}>
-              <pre class="orbit__art">{it.art}</pre>
-              <p class="orbit__label"><span class="chip">{it.status}</span> {it.name}</p>
-            </div>
-          ))}
-        </div>
-      </div>
       <p class="orbit__caption">{p.hole}</p>
-      </div>
     </div>
 
     <ul class="cards">

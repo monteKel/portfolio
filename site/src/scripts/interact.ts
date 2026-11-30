@@ -8,7 +8,7 @@ import type { BlackHole } from './blackhole/host';
 
 const TRAIL_CHARS = ['.', ':', '+', '*', 'x', '%'];
 const TRAIL_COLORS = ['#ffdb80', '#ffa63d', '#ff7b1c'];
-const INTERACTIVE = 'a, button, input, textarea, select, label, .mc, .term, .email';
+const INTERACTIVE = 'a, button, input, textarea, select, label, .mc, .term, .tv, .orbit, .email';
 
 export function initInteractions(getBh: () => BlackHole | null): void {
   const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;

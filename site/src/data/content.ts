@@ -42,7 +42,15 @@ export interface Dict {
   skip: string;
   tabs: { id: string; label: string }[];
   hero: { name: string; role: string; lines: string[]; hint: string; cta: string; /** chamada para o jogo do detetive */ play: string };
-  about: { title: string; lines: string[]; facts: [string, string][]; /** texto alternativo da foto */ portrait: string };
+  about: {
+    title: string;
+    lines: string[];
+    facts: [string, string][];
+    /** texto alternativo da foto */
+    portrait: string;
+    /** botão que alterna a foto entre pixels e original */
+    view: { photo: string; pixels: string };
+  };
   now: { title: string; items: { tag: string; text: string }[] };
   stack: { title: string; items: string[] };
   contact: {
@@ -65,12 +73,17 @@ export interface Dict {
     hint: string;
     /** legenda do buraco negro 3D: diz o que é, para ninguém precisar adivinhar */
     hole: string;
+    /** fecha o zoom de um projeto */
+    close: string;
   };
-  research: { title: string; caption: string; note: string; objective: string; step: string };
   play: { title: string; text: string; quick: { cmd: string; label: string }[] };
   /** jogo diário do detetive (casos em português, servidor na VM) */
   detective: {
     title: string;
+    /** nome do canal da TV com o caso do dia (o outro canal usa play.title) */
+    channel: string;
+    /** rótulo acessível dos botões de canal */
+    channels: string;
     badge: string;
     headline: string;
     intro: string;
@@ -187,8 +200,6 @@ const en: Dict = {
     { id: 'contact', label: 'contact' },
     { id: 'detective', label: 'detective' },
     { id: 'projects', label: 'projects' },
-    { id: 'research', label: 'diversity' },
-    { id: 'games', label: 'games' },
   ],
   hero: {
     name: 'Kelve Cartaxo',
@@ -214,6 +225,7 @@ const en: Dict = {
       ['japanese', 'basic, N5 level (studying)'],
     ],
     portrait: 'Kelve Cartaxo',
+    view: { photo: 'see photo', pixels: 'see pixels' },
   },
   now: {
     title: 'now',
@@ -247,8 +259,9 @@ const en: Dict = {
     title: 'projects',
     code: 'code',
     todoLink: 'TODO(kel) link',
-    hint: 'pick a project, or drag the orbit',
+    hint: 'click a project to zoom in, or drag the orbit',
     hole: 'a black hole, ray-traced on your GPU: its gravity bends the light of the disk around it',
+    close: 'back',
     items: [
       {
         slug: 'campus-assistant',
@@ -278,7 +291,7 @@ const en: Dict = {
         status: 'research',
         year: '2026',
         tags: ['graphs', 'heuristics', 'Python'],
-        line: 'Picking the items that are farthest apart from each other. Live demo in the lab below.',
+        line: 'Picking the items that are farthest apart from each other.',
         art: ART.mdp,
         links: [],
       },
@@ -324,13 +337,6 @@ const en: Dict = {
       },
     ],
   },
-  research: {
-    title: 'max diversity, live',
-    caption: 'Pick 8 of 40 points as far apart as possible. Local search, running now.',
-    note: 'toy instance, not research results',
-    objective: 'total distance',
-    step: 'step',
-  },
   play: {
     title: 'games',
     text: 'A graph puzzle to play against an algorithm, and the classic snake.',
@@ -341,7 +347,9 @@ const en: Dict = {
     ],
   },
   detective: {
-    title: 'detective: daily case',
+    title: 'detective + games',
+    channel: 'case of the day',
+    channels: 'TV channels',
     badge: 'live',
     headline: 'One mystery a day. An AI keeps the secret.',
     intro:
@@ -395,8 +403,6 @@ const pt: Dict = {
     { id: 'contact', label: 'contato' },
     { id: 'detective', label: 'detetive' },
     { id: 'projects', label: 'projetos' },
-    { id: 'research', label: 'diversidade' },
-    { id: 'games', label: 'jogos' },
   ],
   hero: {
     name: 'Kelve Cartaxo',
@@ -422,6 +428,7 @@ const pt: Dict = {
       ['japonês', 'básico, nível N5 (estudando)'],
     ],
     portrait: 'Kelve Cartaxo',
+    view: { photo: 'ver foto', pixels: 'ver pixels' },
   },
   now: {
     title: 'agora',
@@ -451,8 +458,9 @@ const pt: Dict = {
     title: 'projetos',
     code: 'código',
     todoLink: 'TODO(kel) link',
-    hint: 'escolha um projeto ou arraste a órbita',
+    hint: 'clique num projeto para ver de perto, ou arraste a órbita',
     hole: 'buraco negro calculado na sua GPU: a gravidade dele curva a luz do disco em volta',
+    close: 'voltar',
     items: [
       {
         ...en.projects.items[0]!,
@@ -475,7 +483,7 @@ const pt: Dict = {
         name: 'Diversidade máxima, com ML',
         status: 'pesquisa',
         tags: ['grafos', 'heurísticas', 'Python'],
-        line: 'Escolher os itens mais distantes entre si. Demo ao vivo no lab, logo abaixo.',
+        line: 'Escolher os itens mais distantes entre si.',
       },
       {
         ...en.projects.items[3]!,
@@ -505,13 +513,6 @@ const pt: Dict = {
       },
     ],
   },
-  research: {
-    title: 'diversidade máxima, ao vivo',
-    caption: 'Escolher 8 de 40 pontos o mais longe possível entre si. Busca local, rodando agora.',
-    note: 'instância de brinquedo, não são resultados da pesquisa',
-    objective: 'distância total',
-    step: 'passo',
-  },
   play: {
     title: 'jogos',
     text: 'Um quebra-cabeça de grafos para jogar contra um algoritmo, e a cobrinha clássica.',
@@ -522,7 +523,9 @@ const pt: Dict = {
     ],
   },
   detective: {
-    title: 'detetive: caso do dia',
+    title: 'detetive e jogos',
+    channel: 'caso do dia',
+    channels: 'canais da TV',
     badge: 'ao vivo',
     headline: 'Um mistério por dia. Uma IA guarda o segredo.',
     intro:
@@ -576,8 +579,6 @@ const ja: Dict = {
     { id: 'contact', label: '連絡先' },
     { id: 'detective', label: '探偵' },
     { id: 'projects', label: 'プロジェクト' },
-    { id: 'research', label: '最大多様性' },
-    { id: 'games', label: 'ゲーム' },
   ],
   hero: {
     name: 'Kelve Cartaxo',
@@ -603,6 +604,7 @@ const ja: Dict = {
       ['日本語', '初級（N5程度・勉強中）'],
     ],
     portrait: 'Kelve Cartaxo',
+    view: { photo: '写真を見る', pixels: 'ピクセルで見る' },
   },
   now: {
     title: '現在の取り組み',
@@ -632,8 +634,9 @@ const ja: Dict = {
     title: 'プロジェクト',
     code: 'コード',
     todoLink: 'TODO(kel) link',
-    hint: 'プロジェクトを選ぶか、軌道をドラッグ',
+    hint: 'プロジェクトをクリックで拡大、ドラッグで軌道を回せます',
     hole: 'GPUでレイトレーシングしたブラックホール。重力が周りの円盤の光を曲げています',
+    close: '戻る',
     items: [
       {
         ...en.projects.items[0]!,
@@ -656,7 +659,7 @@ const ja: Dict = {
         name: '最大多様性問題 × 機械学習',
         status: '研究',
         tags: ['グラフ', 'ヒューリスティクス', 'Python'],
-        line: '互いに最も離れた要素の組を選ぶ問題。下のブロック7でライブデモが動いています。',
+        line: '互いに最も離れた要素の組を選ぶ問題。',
       },
       {
         ...en.projects.items[3]!,
@@ -686,13 +689,6 @@ const ja: Dict = {
       },
     ],
   },
-  research: {
-    title: '最大多様性（ライブ）',
-    caption: '40点から、互いにできるだけ離れた8点を選びます。局所探索がいま動いています。',
-    note: 'デモ用の小さな例で、研究結果ではありません',
-    objective: '総距離',
-    step: 'ステップ',
-  },
   play: {
     title: 'ゲーム',
     text: 'アルゴリズムと対戦するグラフパズルと、定番のスネーク。',
@@ -703,7 +699,9 @@ const ja: Dict = {
     ],
   },
   detective: {
-    title: '探偵：今日の事件',
+    title: '探偵とゲーム',
+    channel: '今日の事件',
+    channels: 'テレビのチャンネル',
     badge: 'ライブ',
     headline: '毎日ひとつの謎。秘密を知るのはAIだけ。',
     intro:

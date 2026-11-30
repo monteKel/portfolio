@@ -38,12 +38,15 @@ import kel480w from '../assets/portrait/kel-480.webp?url';
                 {t.about.facts.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}
               </dl>
             </div>
-            {/* com JS a foto vira pontos (scripts/portrait.ts); a img fica por baixo com o texto alternativo */}
-            <div class="portrait" data-portrait>
-              <picture>
-                <source type="image/avif" srcset={`${kel240a} 240w, ${kel480a} 480w`} sizes="12rem" />
-                <img src={kel480w} srcset={`${kel240w} 240w, ${kel480w} 480w`} sizes="12rem" width="480" height="600" alt={t.about.portrait} decoding="async" />
-              </picture>
+            {/* com JS a foto vira pixels (scripts/portrait.ts); a img fica por baixo com o texto alternativo */}
+            <div class="portrait-box">
+              <div class="portrait" data-portrait>
+                <picture>
+                  <source type="image/avif" srcset={`${kel240a} 240w, ${kel480a} 480w`} sizes="12rem" />
+                  <img src={kel480w} srcset={`${kel240w} 240w, ${kel480w} 480w`} sizes="12rem" width="480" height="600" alt={t.about.portrait} decoding="async" />
+                </picture>
+              </div>
+              <button type="button" class="btn portrait__toggle" data-portrait-toggle aria-pressed="false" data-photo={t.about.view.photo} data-pixels={t.about.view.pixels} hidden>{t.about.view.photo}</button>
             </div>
           </div>
         </Pane>

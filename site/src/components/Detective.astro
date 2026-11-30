@@ -1,5 +1,6 @@
 ---
-// Jogo do detetive em destaque, logo depois da primeira tela. A parte viva fica em scripts/detective.ts.
+// Detetive e jogos em destaque, logo depois da primeira tela, dentro de uma TV de tubo.
+// A parte viva fica em scripts/detective.ts (canal 1), scripts/terminal.ts (canal 2) e scripts/tv.ts.
 import type { Dict } from '../data/content';
 import Pane from './Pane.astro';
 import { split } from '../lib/split';
@@ -28,53 +29,100 @@ const introSegs = split(d.intro);
         </dl>
       </div>
 
-      <div class="det" data-det>
-        <div class="det__case">
-          <div class="det__top">
-            <p class="det__meta" data-det-meta></p>
-            <p class="det__clock" data-det-clock role="timer"></p>
+      {/* TV de tubo: canal 1 = caso do dia, canal 2 = terminal com os jogos (scripts/tv.ts) */}
+      <div class="tv" data-tv>
+        <div class="tv__body" data-tv-body>
+          <div class="tv__antenna" aria-hidden="true"><span></span><span></span></div>
+          <div class="tv__front">
+            <div class="tv__bezel">
+              <div class="tv__screen" data-tv-screen>
+                <p class="tv__osd" data-tv-osd aria-hidden="true">CH 1</p>
+                <canvas class="tv__static" data-tv-static aria-hidden="true"></canvas>
+                <div class="tv__ch" id="tv-ch-1" role="tabpanel" aria-labelledby="tv-tab-1" data-tv-panel="0">
+                  <div class="det" data-det>
+                    <div class="det__case">
+                      <div class="det__top">
+                        <p class="det__meta" data-det-meta></p>
+                        <p class="det__clock" data-det-clock role="timer"></p>
+                      </div>
+                      <h3 class="det__title" data-det-title lang="pt-BR"></h3>
+                      <p class="det__situation" data-det-situation lang="pt-BR"></p>
+                    </div>
+                    <div class="det__intro" data-det-intro>
+                      <p class="det__h">{d.howTitle}</p>
+                      <ol class="det__steps">
+                        {d.steps.map((s) => <li>{s}</li>)}
+                      </ol>
+                      <p class="det__h">{d.answersTitle}</p>
+                      <ul class="det__answers">
+                        {d.answers.map((a, i) => <li><span class={`det__ans det__ans--${tone[i]}`}>{a.label}</span> {a.text}</li>)}
+                      </ul>
+                      <p class="det__note">{d.note}</p>
+                      <button type="button" class="btn btn--primary det__start" data-det-start data-resume={d.resume} disabled>{d.play}</button>
+                    </div>
+                    <div class="det__log" data-det-log role="log" aria-live="polite" data-lenis-prevent hidden></div>
+                    <p class="det__status" data-det-status role="status"></p>
+                    <form class="det__form" data-det-join action="#" autocomplete="off" hidden>
+                      <label for="det-nick" data-det-nick-label></label>
+                      <input id="det-nick" data-det-nick type="text" minlength="2" maxlength="20" spellcheck="false" autocapitalize="off" enterkeyhint="go" />
+                      <button type="submit" class="btn btn--primary" data-det-join-btn></button>
+                    </form>
+                    <form class="det__form det__form--play" data-det-play action="#" autocomplete="off" hidden>
+                      <div class="det__modes" role="group" data-det-modes>
+                        <button type="button" class="btn" data-det-mode="q" aria-pressed="true"></button>
+                        <button type="button" class="btn" data-det-mode="t" aria-pressed="false"></button>
+                      </div>
+                      <label for="det-q" data-det-q-label></label>
+                      <input id="det-q" data-det-q type="text" maxlength="200" spellcheck="false" lang="pt-BR" enterkeyhint="send" />
+                      <label for="det-t" data-det-t-label hidden></label>
+                      <textarea id="det-t" data-det-t maxlength="800" rows="4" spellcheck="false" lang="pt-BR" hidden></textarea>
+                      <button type="submit" class="btn btn--primary" data-det-send></button>
+                    </form>
+                    <div class="det__tools" data-det-tools hidden>
+                      <span class="det__count" data-det-count></span>
+                      <button type="button" class="btn" data-det-rules-btn aria-expanded="false">{d.rules}</button>
+                      <button type="button" class="btn" data-det-rank-btn></button>
+                      <button type="button" class="btn" data-det-quit></button>
+                    </div>
+                    <div class="det__reveal" data-det-reveal hidden></div>
+                    <div class="det__rank" data-det-rank hidden></div>
+                  </div>
+                </div>
+                <div class="tv__ch" id="tv-ch-2" role="tabpanel" aria-labelledby="tv-tab-2" data-tv-panel="1" hidden>
+                  <div class="tv__games" data-term>
+                    <p class="tv__note">{t.play.text}</p>
+                    <div class="term">
+                      <div class="term__out" data-term-out role="log" aria-live="polite" data-lenis-prevent></div>
+                      <form class="term__line" data-term-form action="#" autocomplete="off">
+                        <label for="term-input">kel@orbit:~$</label>
+                        <input id="term-input" data-term-input type="text" maxlength="80" spellcheck="false" autocapitalize="off" enterkeyhint="send" />
+                      </form>
+                      <div class="term__quick">
+                        {t.play.quick.map((q) => (
+                          <button type="button" class={q.cmd === 'help' ? 'btn' : 'btn btn--primary'} data-term-cmd={q.cmd} data-scramble>{q.label}</button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="tv__panel">
+              <div class="tv__speaker" aria-hidden="true"></div>
+              <div class="tv__tabs" role="tablist" aria-label={d.channels}>
+                <button type="button" class="tv__tab" role="tab" id="tv-tab-1" aria-controls="tv-ch-1" aria-selected="true" data-tv-tab="0"><span class="tv__num" aria-hidden="true">1</span><span>{d.channel}</span></button>
+                <button type="button" class="tv__tab" role="tab" id="tv-tab-2" aria-controls="tv-ch-2" aria-selected="false" tabindex="-1" data-tv-tab="1"><span class="tv__num" aria-hidden="true">2</span><span>{t.play.title}</span></button>
+              </div>
+              <div class="tv__knobs" aria-hidden="true"><span class="tv__knob" data-tv-knob></span><span class="tv__knob tv__knob--small"></span></div>
+              <span class="tv__led" aria-hidden="true"></span>
+            </div>
+            <span class="tv__side tv__side--l" aria-hidden="true"></span>
+            <span class="tv__side tv__side--r" aria-hidden="true"></span>
+            <span class="tv__side tv__side--t" aria-hidden="true"></span>
+            <span class="tv__side tv__side--b" aria-hidden="true"></span>
           </div>
-          <h3 class="det__title" data-det-title lang="pt-BR"></h3>
-          <p class="det__situation" data-det-situation lang="pt-BR"></p>
+          <div class="tv__legs" aria-hidden="true"><span></span><span></span></div>
         </div>
-        <div class="det__intro" data-det-intro>
-          <p class="det__h">{d.howTitle}</p>
-          <ol class="det__steps">
-            {d.steps.map((s) => <li>{s}</li>)}
-          </ol>
-          <p class="det__h">{d.answersTitle}</p>
-          <ul class="det__answers">
-            {d.answers.map((a, i) => <li><span class={`det__ans det__ans--${tone[i]}`}>{a.label}</span> {a.text}</li>)}
-          </ul>
-          <p class="det__note">{d.note}</p>
-          <button type="button" class="btn btn--primary det__start" data-det-start data-resume={d.resume} disabled>{d.play}</button>
-        </div>
-        <div class="det__log" data-det-log role="log" aria-live="polite" data-lenis-prevent hidden></div>
-        <p class="det__status" data-det-status role="status"></p>
-        <form class="det__form" data-det-join action="#" autocomplete="off" hidden>
-          <label for="det-nick" data-det-nick-label></label>
-          <input id="det-nick" data-det-nick type="text" minlength="2" maxlength="20" spellcheck="false" autocapitalize="off" enterkeyhint="go" />
-          <button type="submit" class="btn btn--primary" data-det-join-btn></button>
-        </form>
-        <form class="det__form det__form--play" data-det-play action="#" autocomplete="off" hidden>
-          <div class="det__modes" role="group" data-det-modes>
-            <button type="button" class="btn" data-det-mode="q" aria-pressed="true"></button>
-            <button type="button" class="btn" data-det-mode="t" aria-pressed="false"></button>
-          </div>
-          <label for="det-q" data-det-q-label></label>
-          <input id="det-q" data-det-q type="text" maxlength="200" spellcheck="false" lang="pt-BR" enterkeyhint="send" />
-          <label for="det-t" data-det-t-label hidden></label>
-          <textarea id="det-t" data-det-t maxlength="800" rows="4" spellcheck="false" lang="pt-BR" hidden></textarea>
-          <button type="submit" class="btn btn--primary" data-det-send></button>
-        </form>
-        <div class="det__tools" data-det-tools hidden>
-          <span class="det__count" data-det-count></span>
-          <button type="button" class="btn" data-det-rules-btn aria-expanded="false">{d.rules}</button>
-          <button type="button" class="btn" data-det-rank-btn></button>
-          <button type="button" class="btn" data-det-quit></button>
-        </div>
-        <div class="det__reveal" data-det-reveal hidden></div>
-        <div class="det__rank" data-det-rank hidden></div>
       </div>
     </div>
   </Pane>
