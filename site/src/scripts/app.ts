@@ -15,7 +15,7 @@ import { mountRedact } from './redact';
 import { mountTv } from './tv';
 import { mountBend, splitLetters } from './bend';
 import type { Lang } from './games/kit';
-import { MOTION_KEY, reducedMotion, systemAsksLess } from './motion';
+import { MOTION_KEY, motionChoice, reducedMotion, systemAsksLess } from './motion';
 
 gsap.registerPlugin(ScrollTrigger, ScrambleTextPlugin);
 
@@ -663,22 +663,32 @@ export function start(): void {
     const box = $('[data-rm-box]', rmBtn);
     if (box) box.textContent = reduced ? '[x]' : '[ ]';
     // o sistema pede menos movimento e a pessoa ainda não escolheu: o botão aparece destacado
-    let chosen = false;
-    try {
-      chosen = localStorage.getItem(MOTION_KEY) !== null;
-    } catch {
-      /* nada */
-    }
-    if (!reduced && !chosen && systemAsksLess()) rmBtn.classList.add('is-hint');
+    if (!reduced && motionChoice() === null && systemAsksLess()) rmBtn.classList.add('is-hint');
     rmBtn.addEventListener('click', () => {
-      try {
-        localStorage.setItem(MOTION_KEY, reduced ? 'full' : 'reduce');
-      } catch {
-        /* sem armazenamento: não teria como lembrar depois do recarregamento */
-        return;
+      const next = !reduced;
+      // resposta na hora: o botão muda e o que se move para enquanto a página recarrega
+      rmBtn.setAttribute('aria-pressed', String(next));
+      rmBtn.classList.remove('is-hint');
+      if (box) box.textContent = next ? '[x]' : '[ ]';
+      if (next) {
+        document.documentElement.classList.add('is-still');
+        bhApi?.pause(true);
+        document.dispatchEvent(new Event('kel:motion'));
       }
+      const value = next ? 'reduce' : 'full';
+      let saved = false;
+      try {
+        localStorage.setItem(MOTION_KEY, value);
+        saved = localStorage.getItem(MOTION_KEY) === value;
+      } catch {
+        /* armazenamento bloqueado (ex.: cookies bloqueados no Firefox): vai pelo endereço */
+      }
+      const url = new URL(window.location.href);
+      url.searchParams.delete('motion');
+      if (!saved) url.searchParams.set('motion', value);
       const id = pickTab(false) ?? currentTab;
-      history.replaceState(null, '', id && id !== 'home' ? `#${id}` : window.location.pathname);
+      url.hash = id && id !== 'home' ? id : '';
+      history.replaceState(null, '', url.href);
       window.location.reload();
     });
   }

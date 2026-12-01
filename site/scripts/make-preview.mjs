@@ -35,7 +35,7 @@ for (const f of await walk(out)) {
       .replaceAll('"/apple-touch-icon.png"', `"${pre}apple-touch-icon.png"`)
       .replaceAll('"/site.webmanifest"', `"${pre}site.webmanifest"`)
       .replaceAll('"/noscript.css"', `"${pre}noscript.css"`)
-      .replaceAll('"/lang-gate.js"', `"${pre}lang-gate.js"`)
+      .replaceAll('"/lang-gate.js?v=2"', `"${pre}lang-gate.js"`)
       .replace('data-alt-en="/"', `data-alt-en="${pre}index.html"`)
       .replace('data-alt-pt="/pt/"', `data-alt-pt="${pre}pt/index.html"`)
       .replace('data-alt-ja="/ja/"', `data-alt-ja="${pre}ja/index.html"`)

@@ -1,11 +1,21 @@
 // Roda no <head>, antes da primeira pintura (arquivo externo: a CSP proíbe script embutido).
 // Movimento: animações ligadas por padrão; quem escolheu "menos movimento" (botão da barra)
 // ganha html.rm já aqui, sem piscar a versão animada.
-try {
-  if (window.localStorage.getItem('kel.motion') === 'reduce') document.documentElement.classList.add('rm');
-} catch (e) {
-  /* sem armazenamento: fica o padrão */
-}
+(function () {
+  // ?motion= no endereço vale quando o navegador bloqueia o armazenamento
+  var m = /[?&]motion=(reduce|full)\b/.exec(window.location.search);
+  var v = m ? m[1] : null;
+  try {
+    if (v) {
+      window.localStorage.setItem('kel.motion', v);
+      // salvou: tira do endereço (fica limpo para copiar/compartilhar)
+      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+    } else v = window.localStorage.getItem('kel.motion');
+  } catch (e) {
+    /* sem armazenamento: só o endereço */
+  }
+  if (v === 'reduce') document.documentElement.classList.add('rm');
+})();
 // 1ª visita: marca html.lang-ask e a página mostra a tela de idioma.
 // Visitas seguintes: abre direto no idioma escolhido.
 (function () {
