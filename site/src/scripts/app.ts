@@ -178,14 +178,67 @@ export function start(): void {
         bhWrap.style.opacity = bgAway ? '0' : '0.72';
       },
     });
+  // chegada: os painéis saem do centro (onde fica a singularidade), em sequência, girando de leve
+  // como o disco e assentando devagar; o conteúdo entra depois, quando a moldura já parou
+  const arrivePanes = arrive ? $$<HTMLElement>('.pane', arrive) : [];
+  let paneOff: { dx: number; dy: number }[] = [];
+  const measureArrive = () => {
+    if (!arrive) return;
+    const cx = arrive.offsetWidth / 2;
+    const cy = window.innerHeight / 2;
+    paneOff = arrivePanes.map((pane) => {
+      let x = 0;
+      let y = 0;
+      let el: HTMLElement | null = pane;
+      while (el && el !== arrive) {
+        x += el.offsetLeft;
+        y += el.offsetTop;
+        el = el.offsetParent as HTMLElement | null;
+      }
+      if (!el) return { dx: 0, dy: 0 };
+      return { dx: cx - (x + pane.offsetWidth / 2), dy: cy - (y + Math.min(pane.offsetHeight, window.innerHeight) / 2) };
+    });
+  };
+  const easeOut = (k: number) => 1 - Math.pow(1 - k, 3);
+  const shown = arrivePanes.map(() => false);
+  let revealed = 0;
   function applyFall(p: number) {
     if (arrive) {
       const k = clamp01((p - 0.48) / 0.52);
-      // escala exponencial: parece aproximação, não "inflar"
-      arrive.style.transform = k >= 1 ? 'none' : `scale(${Math.pow(0.04, 1 - k).toFixed(4)})`;
+      // escala em escala de log (aproximação, não "inflar"), desacelerando no fim: assenta
+      const e = easeOut(k);
+      const swirl = -14 * (1 - e) * (1 - e);
+      arrive.style.transform = k >= 1 ? 'none' : `rotate(${swirl.toFixed(2)}deg) scale(${Math.pow(0.04, 1 - e).toFixed(4)})`;
       // chegou: libera o corte da primeira tela (CSS) para o resto da coluna aparecer ao rolar
       arrive.style.clipPath = k >= 1 ? 'none' : '';
       arrive.style.opacity = String(smooth(k * 1.6));
+      const n = arrivePanes.length;
+      const lag = 0.09;
+      revealed = 0;
+      arrivePanes.forEach((pane, i) => {
+        const o = paneOff[i];
+        const ki = clamp01((k - lag * i) / (1 - lag * (n - 1)));
+        // conteúdo acende quando a moldura assenta; voltar para dentro do buraco apaga de novo
+        if (ki >= 1 && !shown[i]) {
+          shown[i] = true;
+          revealPane(pane, revealed++ * 0.09);
+        } else if (ki < 0.6 && shown[i]) {
+          shown[i] = false;
+          const parts = pane.querySelectorAll(PANE_PARTS);
+          gsap.killTweensOf(parts);
+          gsap.set(parts, { opacity: 0 });
+        }
+        if (ki >= 1 || !o) {
+          pane.style.transform = '';
+          pane.style.opacity = '';
+          return;
+        }
+        const m = 1 - easeOut(ki);
+        pane.style.transform =
+          `translate(${(o.dx * m * 0.6).toFixed(1)}px, ${(o.dy * m * 0.6).toFixed(1)}px) ` +
+          `perspective(900px) rotateX(${(24 * m).toFixed(2)}deg) scale(${(1 - 0.2 * m).toFixed(3)})`;
+        pane.style.opacity = String(Math.min(1, ki * 2.4));
+      });
     }
     if (!bhApi || !L || !bhWrap) return;
     if (p < 0.995) {
@@ -203,7 +256,6 @@ export function start(): void {
       orbit = false;
     } else if (!orbit) {
       orbit = true;
-      landing();
       bhApi.setParams({ zoom: L.bgZoom, cx: L.bgCx, cy: L.bgCy, fps: 24, mode: 1 });
       bhWrap.style.transition = 'opacity 0.9s ease';
       bhWrap.style.opacity = bgAway ? '0' : '0.72';
@@ -213,7 +265,7 @@ export function start(): void {
   // revela um painel: título decodifica e o conteúdo entra em sequência.
   // Roda toda vez que o painel volta à tela, descendo ou subindo (fromTo: nunca trava no meio).
   const PANE_PARTS = '.about__line, .facts div, .now li, .tags--big li, .email, .links li, .card__line, .tags li';
-  function revealPane(pane: Element) {
+  function revealPane(pane: Element, soft: number | false = false) {
     if (reduced) return;
     const title = pane.querySelector<HTMLElement>('.pane__name');
     const text = title ? (title.dataset['text'] ?? title.textContent ?? '') : '';
@@ -226,15 +278,27 @@ export function start(): void {
       );
     }
     const parts = pane.querySelectorAll(PANE_PARTS);
-    if (parts.length)
+    if (!parts.length) return;
+    if (soft !== false)
+      // chegada: sobe e acende devagar, em cascata (sem piscar: já estavam escondidas)
+      gsap.fromTo(
+        parts,
+        { opacity: 0, y: 10 },
+        { opacity: 1, y: 0, duration: 0.7, delay: soft, stagger: 0.035, ease: 'power3.out', overwrite: true, clearProps: 'transform' },
+      );
+    else
       gsap.fromTo(
         parts,
         { opacity: 0, x: -10 },
         { opacity: 1, x: 0, duration: 0.4, stagger: 0.04, ease: 'power2.out', overwrite: true, clearProps: 'transform' },
       );
   }
-  function landing() {
-    $$('[data-arrive] .pane').forEach((p, i) => setTimeout(() => revealPane(p), i * 90));
+
+
+  if (arrive && !reduced) {
+    gsap.set(arrive.querySelectorAll(PANE_PARTS), { opacity: 0 });
+    measureArrive();
+    ScrollTrigger.addEventListener('refresh', measureArrive);
   }
 
   if (stage && !reduced) {
