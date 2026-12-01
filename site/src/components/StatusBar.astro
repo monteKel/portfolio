@@ -12,6 +12,7 @@ const { t, lang } = Astro.props;
   </ul>
   <span class="status__section" data-status-section aria-hidden="true">0:{t.tabs[0]!.label}</span>
   <span class="status__right">
+    <button type="button" class="status__rm" data-rm aria-pressed="false"><span aria-hidden="true" data-rm-box>[ ]</span> <span class="status__rm-full">{t.motion.less}</span><span class="status__rm-short" aria-hidden="true">{t.motion.lessShort}</span></button>
     <button type="button" class="status__motion" data-motion aria-pressed="false" aria-label={t.motion.aria} data-pause={t.motion.pause} data-play={t.motion.play}>{t.motion.pause}</button>
     <span data-status-pct aria-hidden="true">  0%</span>
     <span class="status__langs" role="group" aria-label={t.langsLabel}>

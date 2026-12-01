@@ -1,6 +1,8 @@
 // Tela de idioma da primeira visita. Só aparece quando o /lang-gate.js (no <head>, antes de
 // pintar) marcou html.lang-ask. Escolher o idioma desta página: a tela desliga e a página
 // começa. Escolher o outro: vai para ele, que já abre direto (a escolha fica salva).
+import { reducedMotion } from './motion';
+
 const KEY = 'kel.lang';
 
 function save(lang: string) {
@@ -20,7 +22,7 @@ export function languageGate(): Promise<void> {
   }
 
   const current = root.lang.slice(0, 2);
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = reducedMotion();
   const opts = [...gate.querySelectorAll<HTMLAnchorElement>('[data-lang-pick]')];
   // o resto da página fica fora do alcance do teclado e do leitor de tela enquanto isso
   const rest = [...document.body.children].filter((el): el is HTMLElement => el !== gate && el instanceof HTMLElement);

@@ -1,6 +1,7 @@
 // Jogo diário do detetive. Fala com a API da VM (api.kelvecartaxo.dev, liberada na CSP).
 // Tudo que vem do servidor ou do visitante entra na página só por textContent.
 import type { Lang } from './games/kit';
+import { reducedMotion } from './motion';
 
 const API = 'https://api.kelvecartaxo.dev/detetive';
 type Label = 'sim' | 'não' | 'irrelevante';
@@ -409,7 +410,7 @@ export function mountDetective(root: HTMLElement, lang: Lang): void {
   const rulesBlock = root.closest('.pane')?.querySelector<HTMLElement>('[data-det-rules]') ?? null;
   el.rulesBtn.addEventListener('click', () => {
     if (!rulesBlock) return;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = reducedMotion();
     rulesBlock.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
     rulesBlock.focus({ preventScroll: true });
     rulesBlock.classList.remove('is-flash');

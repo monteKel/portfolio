@@ -104,7 +104,7 @@ export interface Dict {
   /** nome dos idiomas na barra (aria do grupo) */
   langsLabel: string;
   /** botão de pausar as animações automáticas (WCAG 2.2.2) */
-  motion: { pause: string; play: string; aria: string };
+  motion: { pause: string; play: string; aria: string; less: string; lessShort: string };
 }
 
 const ART = {
@@ -385,7 +385,7 @@ const en: Dict = {
     rights: '© 2026 Kelve Cartaxo',
   },
   langsLabel: 'Language',
-  motion: { pause: 'pause', play: 'play', aria: 'Pause animations' },
+  motion: { pause: 'pause', play: 'play', aria: 'Pause animations', less: 'less motion', lessShort: 'less motion' },
 };
 
 const pt: Dict = {
@@ -561,7 +561,7 @@ const pt: Dict = {
     rights: '© 2026 Kelve Cartaxo',
   },
   langsLabel: 'Idioma',
-  motion: { pause: 'pausar', play: 'retomar', aria: 'Pausar animações' },
+  motion: { pause: 'pausar', play: 'retomar', aria: 'Pausar animações', less: 'menos movimento', lessShort: 'menos mov.' },
 };
 
 const ja: Dict = {
@@ -737,7 +737,7 @@ const ja: Dict = {
     rights: '© 2026 Kelve Cartaxo',
   },
   langsLabel: '言語',
-  motion: { pause: '停止', play: '再生', aria: 'アニメーションを停止' },
+  motion: { pause: '停止', play: '再生', aria: 'アニメーションを停止', less: '動きを減らす', lessShort: '動きを減らす' },
 };
 
 export const content: Record<Lang, Dict> = { en, pt, ja };

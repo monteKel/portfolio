@@ -439,24 +439,20 @@ main,
   padding: 4.5rem var(--gutter) 2rem;
   transform-origin: 50% 50vh;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .hero__intro {
-    position: absolute;
-    inset: 0 0 auto 0;
-  }
-  .arrive {
-    opacity: 0;
-    transform: scale(0.04);
-    will-change: transform, opacity;
-    /* durante a aproximação só a primeira tela cresce: no celular a coluna inteira de painéis
-       cabia na miniatura. O corte cai na borda da tela ao chegar, então tirar ele não salta. */
-    clip-path: inset(0 0 max(0px, calc(100% - 100vh)) 0);
-  }
+:where(html:not(.rm)) .hero__intro {
+  position: absolute;
+  inset: 0 0 auto 0;
 }
-@media (prefers-reduced-motion: reduce) {
-  .arrive {
-    padding-top: 2rem;
-  }
+:where(html:not(.rm)) .arrive {
+  opacity: 0;
+  transform: scale(0.04);
+  will-change: transform, opacity;
+  /* durante a aproximação só a primeira tela cresce: no celular a coluna inteira de painéis
+     cabia na miniatura. O corte cai na borda da tela ao chegar, então tirar ele não salta. */
+  clip-path: inset(0 0 max(0px, calc(100% - 100vh)) 0);
+}
+:where(html.rm) .arrive {
+  padding-top: 2rem;
 }
 
 /* ============ painéis (estilo tmux) ============ */
@@ -1312,10 +1308,8 @@ main,
   background: linear-gradient(180deg, transparent, rgb(255 240 210 / 0.05) 50%, transparent);
   pointer-events: none;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .tv__roll {
-    animation: tv-roll 7s linear infinite;
-  }
+:where(html:not(.rm)) .tv__roll {
+  animation: tv-roll 7s linear infinite;
 }
 .is-still .tv__roll {
   animation: none;
@@ -1412,10 +1406,8 @@ main,
 .has-more .tv__more span {
   pointer-events: auto;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .has-more .tv__more span {
-    animation: tv-more 1.1s ease-in-out infinite;
-  }
+:where(html:not(.rm)) .has-more .tv__more span {
+  animation: tv-more 1.1s ease-in-out infinite;
 }
 .is-still .tv__more span {
   animation: none;
@@ -1776,10 +1768,8 @@ main,
   }
 }
 /* tela liga (uma vez, quando aparece): linha que abre até a imagem inteira */
-@media (prefers-reduced-motion: no-preference) {
-  .tv.is-booting .tv__picture {
-    animation: crt-on 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  }
+:where(html:not(.rm)) .tv.is-booting .tv__picture {
+  animation: crt-on 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 @keyframes crt-on {
   0% {
@@ -2026,6 +2016,18 @@ main,
   .status__right [data-status-pct] {
     display: none;
   }
+  /* rótulo curto na tela; o leitor de tela continua lendo o completo */
+  .status__rm-full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .status__rm .status__rm-short {
+    display: inline;
+  }
 }
 @container status (max-width: 38ch) {
   .status__session {
@@ -2047,6 +2049,7 @@ main,
   gap: 2ch;
   color: var(--ash);
 }
+.status__rm,
 .status__motion {
   padding: 0 0.5ch;
   background: none;
@@ -2055,18 +2058,29 @@ main,
   font: inherit;
   cursor: pointer;
 }
+.status__rm:hover,
+.status__rm:focus-visible,
 .status__motion:hover,
 .status__motion:focus-visible {
   color: var(--ink);
 }
+.status__rm {
+  white-space: nowrap;
+}
+.status__rm-short {
+  display: none;
+}
+/* o sistema pede menos movimento e a pessoa ainda não escolheu: o botão chama atenção */
+.status__rm.is-hint,
+.status__rm[aria-pressed='true'] {
+  color: var(--amber);
+}
 .status__motion[aria-pressed='true'] {
   color: var(--amber);
 }
-/* animações já paradas pelo sistema: o botão não tem função */
-@media (prefers-reduced-motion: reduce) {
-  .status__motion {
-    display: none;
-  }
+/* "menos movimento" ligado: nada se move sozinho, pausar não tem função */
+:where(html.rm) .status__motion {
+  display: none;
 }
 /* pausado pelo visitante: CSS para no lugar (o buraco negro e a demo param pelo JS) */
 html.is-still *,
@@ -2232,31 +2246,29 @@ html.lang-ask .gate {
     padding-block: 0.5rem;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .gate__cmd {
-    clip-path: inset(0 100% 0 0);
-    animation: gate-type 0.5s steps(13, end) 0.15s forwards;
-  }
-  .gate__cursor {
-    transform: translateX(-13ch);
-    animation:
-      gate-caret 0.5s steps(13, end) 0.15s forwards,
-      gate-blink 1s steps(1) 0.65s infinite;
-  }
-  .gate__title,
-  .gate__opts {
-    animation: gate-in 0.45s ease-out both;
-  }
-  .gate__title {
-    animation-delay: 0.7s;
-  }
-  .gate__opts {
-    animation-delay: 0.85s;
-  }
-  /* desliga como um monitor CRT: achata numa linha e some */
-  .gate.is-closing .gate__box {
-    animation: gate-off 0.5s cubic-bezier(0.6, 0, 0.4, 1) forwards;
-  }
+:where(html:not(.rm)) .gate__cmd {
+  clip-path: inset(0 100% 0 0);
+  animation: gate-type 0.5s steps(13, end) 0.15s forwards;
+}
+:where(html:not(.rm)) .gate__cursor {
+  transform: translateX(-13ch);
+  animation:
+    gate-caret 0.5s steps(13, end) 0.15s forwards,
+    gate-blink 1s steps(1) 0.65s infinite;
+}
+:where(html:not(.rm)) .gate__title,
+:where(html:not(.rm)) .gate__opts {
+  animation: gate-in 0.45s ease-out both;
+}
+:where(html:not(.rm)) .gate__title {
+  animation-delay: 0.7s;
+}
+:where(html:not(.rm)) .gate__opts {
+  animation-delay: 0.85s;
+}
+/* desliga como um monitor CRT: achata numa linha e some */
+:where(html:not(.rm)) .gate.is-closing .gate__box {
+  animation: gate-off 0.5s cubic-bezier(0.6, 0, 0.4, 1) forwards;
 }
 @keyframes gate-type {
   to {
@@ -2295,18 +2307,16 @@ html.lang-ask .gate {
 }
 
 /* ============ movimento reduzido ============ */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
-  }
-  .arrive {
-    opacity: 1;
-    transform: none;
-  }
+:where(html.rm) *,
+:where(html.rm) *::before,
+:where(html.rm) *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+:where(html.rm) .arrive {
+  opacity: 1;
+  transform: none;
 }
 
 /* ============ japonês ============ */

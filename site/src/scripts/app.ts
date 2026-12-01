@@ -15,12 +15,13 @@ import { mountRedact } from './redact';
 import { mountTv } from './tv';
 import { mountBend, splitLetters } from './bend';
 import type { Lang } from './games/kit';
+import { MOTION_KEY, reducedMotion, systemAsksLess } from './motion';
 
 gsap.registerPlugin(ScrollTrigger, ScrambleTextPlugin);
 
 /** Liga tudo. Chamada depois da tela de idioma (ou na hora, se ela não aparecer). */
 export function start(): void {
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = reducedMotion();
   const code = document.documentElement.lang.slice(0, 2);
   const lang: Lang = code === 'pt' || code === 'ja' ? code : 'en';
   const $ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel);
@@ -652,6 +653,35 @@ export function start(): void {
     const id = tabIds[Number(e.key)];
     if (id) goTo(id);
   });
+
+  // ---------- menos movimento: animações ligadas por padrão, o visitante desliga aqui ----------
+  // A página monta tudo diferente nos dois modos (queda fixada ou não), então trocar recarrega
+  // e volta para o bloco onde a pessoa estava.
+  const rmBtn = $<HTMLButtonElement>('[data-rm]');
+  if (rmBtn) {
+    rmBtn.setAttribute('aria-pressed', String(reduced));
+    const box = $('[data-rm-box]', rmBtn);
+    if (box) box.textContent = reduced ? '[x]' : '[ ]';
+    // o sistema pede menos movimento e a pessoa ainda não escolheu: o botão aparece destacado
+    let chosen = false;
+    try {
+      chosen = localStorage.getItem(MOTION_KEY) !== null;
+    } catch {
+      /* nada */
+    }
+    if (!reduced && !chosen && systemAsksLess()) rmBtn.classList.add('is-hint');
+    rmBtn.addEventListener('click', () => {
+      try {
+        localStorage.setItem(MOTION_KEY, reduced ? 'full' : 'reduce');
+      } catch {
+        /* sem armazenamento: não teria como lembrar depois do recarregamento */
+        return;
+      }
+      const id = pickTab(false) ?? currentTab;
+      history.replaceState(null, '', id && id !== 'home' ? `#${id}` : window.location.pathname);
+      window.location.reload();
+    });
+  }
 
   // ---------- pausar animações (WCAG 2.2.2: movimento automático precisa poder parar) ----------
   const motionBtn = $<HTMLButtonElement>('[data-motion]');

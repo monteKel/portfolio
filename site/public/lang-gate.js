@@ -1,4 +1,11 @@
 // Roda no <head>, antes da primeira pintura (arquivo externo: a CSP proíbe script embutido).
+// Movimento: animações ligadas por padrão; quem escolheu "menos movimento" (botão da barra)
+// ganha html.rm já aqui, sem piscar a versão animada.
+try {
+  if (window.localStorage.getItem('kel.motion') === 'reduce') document.documentElement.classList.add('rm');
+} catch (e) {
+  /* sem armazenamento: fica o padrão */
+}
 // 1ª visita: marca html.lang-ask e a página mostra a tela de idioma.
 // Visitas seguintes: abre direto no idioma escolhido.
 (function () {
