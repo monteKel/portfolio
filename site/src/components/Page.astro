@@ -17,10 +17,13 @@ const t = content[lang];
   <div class="bh" aria-hidden="true"><canvas id="bh"></canvas></div>
   <main id="main">
     <Hero t={t} />
-    <Detective t={t} />
+    <Detective t={t} lang={lang} />
     <Projects t={t} />
   </main>
   <Footer t={t} />
   <canvas class="trail" aria-hidden="true"></canvas>
   <StatusBar t={t} lang={lang} />
 </Base>
+<script>
+  import '../scripts/main.ts';
+</script>

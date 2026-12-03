@@ -11,3 +11,9 @@
 .tv {
   display: none;
 }
+
+/* página do jogo: sem JS só ficam o caso, as regras e a ficha do mestre */
+.dp__monitor,
+.dp__rail > .dp__block:nth-child(-n + 2) {
+  display: none;
+}

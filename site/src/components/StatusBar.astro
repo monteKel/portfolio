@@ -1,26 +1,32 @@
 ---
-import { LANGS, type Dict, type Lang } from '../data/content';
-interface Props { t: Dict; lang: Lang }
-const { t, lang } = Astro.props;
+import { LANGS, PATHS, type Dict, type Lang, type PageId } from '../data/content';
+interface Props { t: Dict; lang: Lang; page?: PageId }
+const { t, lang, page = 'home' } = Astro.props;
+// fora da landing as abas levam de volta aos blocos dela; a aba do detetive é esta página
+const home = page === 'home';
+const tabHref = (id: string) =>
+  home ? `#${id}` : id === 'detective' ? PATHS.detective[lang] : id === 'home' ? PATHS.home[lang] : `${PATHS.home[lang]}#${id}`;
+const here = home ? t.tabs[0]! : t.tabs.find((x) => x.id === 'detective')!;
+const hereIdx = t.tabs.indexOf(here);
 ---
 <nav class="status" aria-label="Sections">
   <span class="status__session" aria-hidden="true">kel</span>
   <ul class="status__tabs">
     {t.tabs.map((tab, i) => (
-      <li><a href={`#${tab.id}`} data-tab={tab.id}>{i}:{tab.label}</a></li>
+      <li><a href={tabHref(tab.id)} data-tab={home ? tab.id : undefined} aria-current={!home && tab === here ? 'page' : undefined}>{i}:{tab.label}</a></li>
     ))}
   </ul>
-  <span class="status__section" data-status-section aria-hidden="true">0:{t.tabs[0]!.label}</span>
+  <span class="status__section" data-status-section aria-hidden="true">{hereIdx}:{here.label}</span>
   <span class="status__right">
     <button type="button" class="status__rm" data-rm aria-pressed="false"><span aria-hidden="true" data-rm-box>[ ]</span> <span class="status__rm-full">{t.motion.less}</span><span class="status__rm-short" aria-hidden="true">{t.motion.lessShort}</span></button>
     <button type="button" class="status__motion" data-motion aria-pressed="false" aria-label={t.motion.aria} data-pause={t.motion.pause} data-play={t.motion.play}>{t.motion.pause}</button>
-    <span data-status-pct aria-hidden="true">  0%</span>
+    {home && <span data-status-pct aria-hidden="true">  0%</span>}
     <span class="status__langs" role="group" aria-label={t.langsLabel}>
       {LANGS.map((l) =>
         l.code === lang ? (
           <span class="status__lang is-current" lang={l.hreflang} aria-current="true">{l.label}</span>
         ) : (
-          <a class="status__lang" href={l.path} hreflang={l.hreflang} lang={l.hreflang} data-lang-pick={l.code} aria-label={l.aria}>{l.label}</a>
+          <a class="status__lang" href={PATHS[page][l.code]} hreflang={l.hreflang} lang={l.hreflang} data-lang-pick={l.code} aria-label={l.aria}>{l.label}</a>
         ),
       )}
     </span>

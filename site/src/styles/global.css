@@ -1991,6 +1991,7 @@ main,
 .status__tabs a:focus-visible {
   color: var(--ink);
 }
+.status__tabs a[aria-current='page'],
 .status__tabs a.is-active {
   background: var(--ink);
   color: var(--void);

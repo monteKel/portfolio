@@ -2,7 +2,7 @@
 import '../styles/fonts.css';
 import 'lenis/dist/lenis.css';
 import '../styles/global.css';
-import { LANGS, type Lang } from '../data/content';
+import { LANGS, PATHS, type Lang, type PageId } from '../data/content';
 // fontes latinas pré-carregadas: o texto aparece mais cedo e sem pular quando a fonte chega
 import monoLatin from '../fonts/martian-mono-latin-standard-normal.woff2?url';
 import sansLatin from '../fonts/ibm-plex-sans-latin-wght-normal.woff2?url';
@@ -13,15 +13,18 @@ interface Props {
   preload?: string[];
   title: string;
   description: string;
+  /** qual página: define canonical, alternados de idioma e para onde o lang-gate leva */
+  page?: PageId;
 }
-const { lang, title, description, preload: extraFonts = [] } = Astro.props;
+const { lang, title, description, page = 'home', preload: extraFonts = [] } = Astro.props;
+const paths = PATHS[page];
 const preload = [monoLatin, sansLatin, ...extraFonts];
 const site = Astro.site!;
 const me = LANGS.find((l) => l.code === lang)!;
 const urlOf = (path: string) => new URL(path, site).href;
-const canonical = urlOf(me.path);
-// caminhos dos outros idiomas para o /lang-gate.js (data-alt-en, data-alt-pt, data-alt-ja)
-const alts = Object.fromEntries(LANGS.map((l) => [`data-alt-${l.code}`, l.path]));
+const canonical = urlOf(paths[lang]);
+// caminhos desta página nos outros idiomas para o /lang-gate.js (data-alt-en, data-alt-pt, data-alt-ja)
+const alts = Object.fromEntries(LANGS.map((l) => [`data-alt-${l.code}`, paths[l.code]]));
 
 // Mesma política do _headers (meta não aceita frame-ancestors): defesa extra
 // para quando o site estiver num host que não define headers.
@@ -53,8 +56,8 @@ const csp = [
     <meta name="theme-color" content="#000000" />
     <meta name="color-scheme" content="dark" />
     <link rel="canonical" href={canonical} />
-    {LANGS.map((l) => <link rel="alternate" hreflang={l.hreflang} href={urlOf(l.path)} />)}
-    <link rel="alternate" hreflang="x-default" href={urlOf('/')} />
+    {LANGS.map((l) => <link rel="alternate" hreflang={l.hreflang} href={urlOf(paths[l.code])} />)}
+    <link rel="alternate" hreflang="x-default" href={urlOf(paths.en)} />
     {preload.map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />)}
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -77,8 +80,5 @@ const csp = [
   </head>
   <body>
     <slot />
-    <script>
-      import '../scripts/main.ts';
-    </script>
   </body>
 </html>

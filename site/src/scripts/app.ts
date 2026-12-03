@@ -15,7 +15,8 @@ import { mountRedact } from './redact';
 import { mountTv } from './tv';
 import { mountBend, splitLetters } from './bend';
 import type { Lang } from './games/kit';
-import { MOTION_KEY, motionChoice, reducedMotion, systemAsksLess } from './motion';
+import { reducedMotion } from './motion';
+import { mountMotionControls } from './chrome';
 
 gsap.registerPlugin(ScrollTrigger, ScrambleTextPlugin);
 
@@ -654,70 +655,8 @@ export function start(): void {
     if (id) goTo(id);
   });
 
-  // ---------- menos movimento: animações ligadas por padrão, o visitante desliga aqui ----------
-  // A página monta tudo diferente nos dois modos (queda fixada ou não), então trocar recarrega
-  // e volta para o bloco onde a pessoa estava.
-  const rmBtn = $<HTMLButtonElement>('[data-rm]');
-  if (rmBtn) {
-    rmBtn.setAttribute('aria-pressed', String(reduced));
-    const box = $('[data-rm-box]', rmBtn);
-    if (box) box.textContent = reduced ? '[x]' : '[ ]';
-    // o sistema pede menos movimento e a pessoa ainda não escolheu: o botão aparece destacado
-    if (!reduced && motionChoice() === null && systemAsksLess()) rmBtn.classList.add('is-hint');
-    rmBtn.addEventListener('click', () => {
-      const next = !reduced;
-      // resposta na hora: o botão muda e o que se move para enquanto a página recarrega
-      rmBtn.setAttribute('aria-pressed', String(next));
-      rmBtn.classList.remove('is-hint');
-      if (box) box.textContent = next ? '[x]' : '[ ]';
-      if (next) {
-        document.documentElement.classList.add('is-still');
-        bhApi?.pause(true);
-        document.dispatchEvent(new Event('kel:motion'));
-      }
-      const value = next ? 'reduce' : 'full';
-      let saved = false;
-      try {
-        localStorage.setItem(MOTION_KEY, value);
-        saved = localStorage.getItem(MOTION_KEY) === value;
-      } catch {
-        /* armazenamento bloqueado (ex.: cookies bloqueados no Firefox): vai pelo endereço */
-      }
-      const url = new URL(window.location.href);
-      url.searchParams.delete('motion');
-      if (!saved) url.searchParams.set('motion', value);
-      const id = pickTab(false) ?? currentTab;
-      url.hash = id && id !== 'home' ? id : '';
-      history.replaceState(null, '', url.href);
-      window.location.reload();
-    });
-  }
-
-  // ---------- pausar animações (WCAG 2.2.2: movimento automático precisa poder parar) ----------
-  const motionBtn = $<HTMLButtonElement>('[data-motion]');
-  if (motionBtn && !reduced) {
-    const setStill = (on: boolean) => {
-      document.documentElement.classList.toggle('is-still', on);
-      motionBtn.setAttribute('aria-pressed', String(on));
-      motionBtn.textContent = (on ? motionBtn.dataset['play'] : motionBtn.dataset['pause']) ?? '';
-      bhApi?.pause(on);
-      document.dispatchEvent(new Event('kel:motion'));
-      try {
-        if (on) localStorage.setItem('kel.still', '1');
-        else localStorage.removeItem('kel.still');
-      } catch {
-        /* sem armazenamento: vale só nesta visita */
-      }
-    };
-    motionBtn.addEventListener('click', () => setStill(motionBtn.getAttribute('aria-pressed') !== 'true'));
-    let saved = false;
-    try {
-      saved = localStorage.getItem('kel.still') === '1';
-    } catch {
-      /* nada */
-    }
-    if (saved) setStill(true);
-  }
+  // ---------- barra: menos movimento + pausar ----------
+  mountMotionControls({ onStill: (on) => bhApi?.pause(on), anchor: () => pickTab(false) ?? currentTab });
 
   // link direto para um bloco (ex.: /#contact): o salto nativo do navegador não sabe da queda
   // fixada, então quem cuida é o goTo, depois que o layout assentou. Só ids das abas.

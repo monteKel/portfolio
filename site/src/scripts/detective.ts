@@ -236,6 +236,10 @@ const wait = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 export function mountDetective(root: HTMLElement, lang: Lang): void {
   const t = T[lang];
   const q = <E extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
+  /** peças que só existem numa das versões (landing ou página do jogo) */
+  const qo = <E extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<E>(sel);
+  // regras e aviso de idioma ficam fora do bloco do jogo: no painel da landing ou na página toda
+  const scope = root.closest<HTMLElement>('[data-det-scope]') ?? root.closest<HTMLElement>('.pane') ?? root;
   const el = {
     meta: q('[data-det-meta]'),
     title: q('[data-det-title]'),
@@ -253,14 +257,18 @@ export function mountDetective(root: HTMLElement, lang: Lang): void {
     send: q<HTMLButtonElement>('[data-det-send]'),
     tools: q('[data-det-tools]'),
     count: q('[data-det-count]'),
-    rankBtn: q<HTMLButtonElement>('[data-det-rank-btn]'),
+    rankBtn: qo<HTMLButtonElement>('[data-det-rank-btn]'),
     quit: q<HTMLButtonElement>('[data-det-quit]'),
     reveal: q('[data-det-reveal]'),
-    rank: q('[data-det-rank]'),
+    rank: qo('[data-det-rank]'),
+    rankLive: qo('[data-det-rank-live]'),
+    meterQ: qo('[data-det-meter="q"]'),
+    meterT: qo('[data-det-meter="t"]'),
+    best: qo('[data-det-best]'),
     intro: q('[data-det-intro]'),
     start: q<HTMLButtonElement>('[data-det-start]'),
-    rulesBtn: q<HTMLButtonElement>('[data-det-rules-btn]'),
-    langNote: root.closest('.pane')?.querySelector<HTMLElement>('[data-det-langnote]') ?? null,
+    rulesBtn: qo<HTMLButtonElement>('[data-det-rules-btn]'),
+    langNote: scope.querySelector<HTMLElement>('[data-det-langnote]'),
     clock: q('[data-det-clock]'),
   };
   q('[data-det-nick-label]').textContent = `${t.nick}>`;
@@ -270,7 +278,7 @@ export function mountDetective(root: HTMLElement, lang: Lang): void {
   el.modes[1]!.textContent = t.modeT;
   el.tLabel.textContent = `${t.tLabel}>`;
   el.send.textContent = t.send;
-  el.rankBtn.textContent = t.rank;
+  if (el.rankBtn) el.rankBtn.textContent = t.rank;
   el.quit.textContent = t.quit;
 
   let hoje: Hoje | null = null;
@@ -287,6 +295,9 @@ export function mountDetective(root: HTMLElement, lang: Lang): void {
     if (el.langNote) el.langNote.hidden = idioma === lang;
   };
   let busy = false;
+  const phase = (p: 'loading' | 'off' | 'intro' | 'join' | 'play' | 'done') => {
+    root.dataset['detState'] = p;
+  };
 
   const say = (msg: string, kind: '' | 'err' = '') => {
     el.status.textContent = msg;
@@ -340,11 +351,23 @@ export function mountDetective(root: HTMLElement, lang: Lang): void {
     el.quit.disabled = b;
   };
 
+  // barra em ASCII: [#####.........] 12/40
+  const bar = (used: number, total: number) => {
+    const w = 14;
+    const f = total > 0 ? Math.round((Math.min(used, total) / total) * w) : 0;
+    return `[${'#'.repeat(f)}${'.'.repeat(w - f)}] ${used}/${total}`;
+  };
   const renderCount = () => {
-    if (!sessao || !hoje) return;
-    const p = hoje.max_perguntas - sessao.restam_perguntas;
-    const tt = hoje.max_teorias - sessao.restam_teorias;
-    el.count.textContent = t.count(p, hoje.max_perguntas, tt, hoje.max_teorias);
+    if (!hoje) return;
+    const p = sessao ? hoje.max_perguntas - sessao.restam_perguntas : 0;
+    const tt = sessao ? hoje.max_teorias - sessao.restam_teorias : 0;
+    if (sessao) el.count.textContent = t.count(p, hoje.max_perguntas, tt, hoje.max_teorias);
+    if (el.meterQ) el.meterQ.textContent = bar(p, hoje.max_perguntas);
+    if (el.meterT) el.meterT.textContent = bar(tt, hoje.max_teorias);
+    if (el.best) {
+      const k = sessao?.teorias.reduce((m, x) => Math.max(m, x.essenciais_cobertos), 0) ?? 0;
+      el.best.textContent = sessao?.teorias.length ? bar(k, sessao.total_essenciais) : `[${'.'.repeat(14)}] -/${hoje.total_essenciais}`;
+    }
   };
 
   const renderReveal = (s: Sessao) => {
@@ -381,6 +404,7 @@ export function mountDetective(root: HTMLElement, lang: Lang): void {
     for (const p of s.perguntas) logQuestion(p.pergunta, p.resposta);
     for (const th of s.teorias) logTheory(th.texto, th.essenciais_cobertos, s.total_essenciais);
     const playing = s.estado === 'jogando' && s.dia === hoje?.dia;
+    phase(playing ? 'play' : 'done');
     showRules(false);
     el.join.hidden = true;
     el.play.hidden = !playing;
@@ -395,6 +419,7 @@ export function mountDetective(root: HTMLElement, lang: Lang): void {
     el.intro.hidden = !show;
   };
   const showJoin = () => {
+    phase('join');
     showRules(false);
     el.join.hidden = false;
     el.play.hidden = true;
@@ -407,8 +432,8 @@ export function mountDetective(root: HTMLElement, lang: Lang): void {
     showJoin();
   });
   // "regras": leva até as regras ao lado da TV (no celular, acima dela) e acende o bloco
-  const rulesBlock = root.closest('.pane')?.querySelector<HTMLElement>('[data-det-rules]') ?? null;
-  el.rulesBtn.addEventListener('click', () => {
+  const rulesBlock = scope.querySelector<HTMLElement>('[data-det-rules]');
+  el.rulesBtn?.addEventListener('click', () => {
     if (!rulesBlock) return;
     const reduced = reducedMotion();
     rulesBlock.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
@@ -438,6 +463,7 @@ export function mountDetective(root: HTMLElement, lang: Lang): void {
             renderCount();
           } else {
             await refresh();
+            if (r.resolvido) void loadLive();
             say(r.resolvido ? t.solved(hoje!.max_perguntas - sessao!.restam_perguntas, hoje!.max_teorias - r.restam_teorias)
               : t.theory(r.essenciais_cobertos, r.total_essenciais, r.restam_teorias));
           }
@@ -523,34 +549,60 @@ export function mountDetective(root: HTMLElement, lang: Lang): void {
     }
   });
 
-  el.rankBtn.addEventListener('click', async () => {
+  const fetchRank = async (): Promise<HTMLOListElement> => {
+    const r = await call<{ jogadores: { apelido: string; perguntas: number; teorias: number; segundos: number }[] }>('GET', '/ranking');
+    const list = document.createElement('ol');
+    list.className = 'det__ranklist';
+    if (!r.jogadores.length) {
+      const li = document.createElement('li');
+      li.className = 'det__rankempty';
+      li.textContent = t.rankEmpty;
+      list.append(li);
+    }
+    r.jogadores.forEach((j, i) => {
+      const li = document.createElement('li');
+      li.textContent = t.rankRow(i + 1, j.apelido, j.perguntas, j.teorias, j.segundos);
+      if (sessao && j.apelido === sessao.apelido) li.className = 'is-me';
+      list.append(li);
+    });
+    return list;
+  };
+
+  el.rankBtn?.addEventListener('click', async () => {
+    const rankBtn = el.rankBtn!;
+    if (!el.rank) return;
     if (!el.rank.hidden) {
       el.rank.hidden = true;
-      el.rankBtn.textContent = t.rank;
+      rankBtn.textContent = t.rank;
       return;
     }
     try {
-      const r = await call<{ jogadores: { apelido: string; perguntas: number; teorias: number; segundos: number }[] }>('GET', '/ranking');
-      el.rank.replaceChildren();
-      const list = document.createElement('ol');
-      list.className = 'det__ranklist';
-      if (!r.jogadores.length) {
-        const li = document.createElement('li');
-        li.textContent = t.rankEmpty;
-        list.append(li);
-      }
-      r.jogadores.forEach((j, i) => {
-        const li = document.createElement('li');
-        li.textContent = t.rankRow(i + 1, j.apelido, j.perguntas, j.teorias, j.segundos);
-        list.append(li);
-      });
-      el.rank.append(list);
+      el.rank.replaceChildren(await fetchRank());
       el.rank.hidden = false;
-      el.rankBtn.textContent = t.back;
+      rankBtn.textContent = t.back;
     } catch (err) {
       say(errText(err), 'err');
     }
   });
+
+  // página do jogo: ranking sempre à vista, atualizado de minuto em minuto com a aba aberta
+  let liveTimer = 0;
+  const loadLive = async () => {
+    if (!el.rankLive) return;
+    try {
+      el.rankLive.replaceChildren(await fetchRank());
+    } catch {
+      /* fica a lista anterior; o erro do jogo já aparece no status */
+    }
+  };
+  const startLive = () => {
+    if (!el.rankLive) return;
+    void loadLive();
+    window.clearInterval(liveTimer);
+    liveTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void loadLive();
+    }, 60_000);
+  };
 
   // contador até o caso novo (meia-noite de Brasília, contada pelo servidor; aqui só desconta o tempo)
   let relogio = 0;
@@ -592,7 +644,7 @@ export function mountDetective(root: HTMLElement, lang: Lang): void {
     token = null;
     sessao = null;
     el.log.replaceChildren();
-    for (const n of [el.log, el.reveal, el.rank, el.join, el.play, el.tools]) n.hidden = true;
+    for (const n of [el.log, el.reveal, el.rank, el.join, el.play, el.tools]) if (n) n.hidden = true;
     el.start.hidden = false;
     el.start.disabled = true;
     showRules(true);
@@ -601,10 +653,12 @@ export function mountDetective(root: HTMLElement, lang: Lang): void {
 
   // carrega o caso só quando o painel chega perto da tela: visita que não rola até aqui não chama a VM
   const boot = async () => {
+    phase('loading');
     say(t.loading);
     try {
       hoje = await call<Hoje>('GET', `/hoje?idioma=${lang}`);
     } catch (e) {
+      phase('off');
       say(e instanceof ApiError && e.status === 503 ? t.noCase : errText(e), e instanceof ApiError && e.status === 503 ? '' : 'err');
       return;
     }
@@ -614,6 +668,9 @@ export function mountDetective(root: HTMLElement, lang: Lang): void {
     el.title.textContent = hoje.titulo;
     el.situation.textContent = hoje.situacao;
     say('');
+    phase('intro');
+    renderCount();
+    startLive();
     token = store.get(hoje.dia);
     el.start.disabled = false;
     if (!token) return;

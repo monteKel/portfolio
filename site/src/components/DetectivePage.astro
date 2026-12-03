@@ -1,0 +1,147 @@
+---
+// Página própria do jogo do detetive. Mesmo jogo e mesma sessão da TV da landing
+// (scripts/detective.ts guarda o token por dia no navegador): dá para começar num e seguir no outro.
+// Layout: dossiê à esquerda (caso, placar, ranking, regras) e o monitor da sala de interrogatório
+// à direita, fixo na tela enquanto se joga. Atrás, uma parede de palavras que a "lanterna" revela.
+import Base from '../layouts/Base.astro';
+import Gate from './Gate.astro';
+import StatusBar from './StatusBar.astro';
+import '../styles/detective-page.css';
+import { LANGS, PATHS, content, type Lang } from '../data/content';
+interface Props { lang: Lang; preload?: string[] }
+const { lang, preload = [] } = Astro.props;
+const t = content[lang];
+const d = t.detective;
+const p = d.page;
+const me = LANGS.find((l) => l.code === lang)!;
+const tone = ['sim', 'nao', 'irrelevante'];
+const empty = `[${'.'.repeat(14)}] -`;
+
+// parede: texto fixo gerado no build (sem JS), sorteio com semente para não mudar a cada build
+let seed = 20261203;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const GLYPHS = ['?', '?', '.', ':', '#', '/', '*', '+', '..', '?!'];
+type Bit = { text: string; hot?: boolean };
+const wall: Bit[][] = [];
+for (let i = 0; i < 64; i++) {
+  const line: Bit[] = [];
+  let len = 0;
+  while (len < 240) {
+    const r = rnd();
+    let text: string;
+    let hot = false;
+    if (r < 0.34) {
+      text = p.wall[Math.floor(rnd() * p.wall.length)]!;
+      hot = rnd() < 0.06;
+    } else if (r < 0.62) text = GLYPHS[Math.floor(rnd() * GLYPHS.length)]!;
+    else text = ' '.repeat(1 + Math.floor(rnd() * 7));
+    line.push({ text: `${text} `, hot });
+    len += text.length + 1;
+  }
+  wall.push(line);
+}
+---
+<Base lang={lang} page="detective" title={p.title} description={p.description} preload={preload}>
+  <Gate page="detective" />
+  <a class="skip" href="#case">{t.skip}</a>
+  <div class="wall" data-wall aria-hidden="true">
+    <p class="wall__text">{wall.map((line) => <>{line.map((b) => (b.hot ? <span class="wall__hot">{b.text}</span> : b.text))}{'\n'}</>)}</p>
+  </div>
+
+  <main id="main" class="dp" data-det-scope>
+    <div class="dp__game" data-det>
+      <header class="dp__bar">
+        <p class="dp__prompt" aria-hidden="true">kel@orbit:~/{PATHS.detective[lang].split('/').filter(Boolean).pop()}$</p>
+        <p class="dp__live"><span class="live" aria-hidden="true"></span>{d.badge}</p>
+        <a class="dp__back" href={PATHS.home[lang]}>{p.back}</a>
+      </header>
+
+      <section class="dp__case" id="case" tabindex="-1" aria-labelledby="case-title">
+        <div class="dp__top">
+          <p class="det__meta" data-det-meta>{d.channel}</p>
+          <p class="det__clock" data-det-clock role="timer"></p>
+        </div>
+        {/* antes do caso carregar: o título e a introdução do jogo; depois, o caso do dia */}
+        <h1 class="dp__title" id="case-title" data-det-title lang={me.hreflang}>{d.headline}</h1>
+        <p class="dp__situation" data-det-situation lang={me.hreflang}>{d.intro}</p>
+        {d.langNote && <p class="dp__langnote" data-det-langnote hidden>{d.langNote}</p>}
+      </section>
+
+      <div class="dp__monitor">
+        <div class="dp__screen">
+          <div class="dp__picture" data-dp-picture role="region" aria-label={d.channel} tabindex="0">
+            <p class="dp__boot" aria-hidden="true">&gt; {p.boot}</p>
+            {/* convite: fica na tela até começar a jogar (o botão some ao pedir o apelido) */}
+            <div class="dp__lead">
+              <p class="dp__ready">{p.ready}</p>
+              <div class="dp__intro" data-det-intro>
+                <button type="button" class="btn btn--primary det__start" data-det-start data-resume={d.resume} disabled>{d.play}</button>
+              </div>
+            </div>
+            <div class="det__log dp__log" data-det-log role="log" aria-live="polite" hidden></div>
+            <div class="det__reveal dp__reveal" data-det-reveal hidden></div>
+          </div>
+          <div class="dp__console">
+            <p class="det__status" data-det-status role="status"></p>
+            <form class="det__form" data-det-join action="#" autocomplete="off" hidden>
+              <label for="det-nick" data-det-nick-label></label>
+              <input id="det-nick" data-det-nick type="text" minlength="2" maxlength="20" spellcheck="false" autocapitalize="off" enterkeyhint="go" />
+              <button type="submit" class="btn btn--primary" data-det-join-btn></button>
+            </form>
+            <form class="det__form det__form--play" data-det-play action="#" autocomplete="off" hidden>
+              <div class="det__modes" role="group" data-det-modes>
+                <button type="button" class="btn" data-det-mode="q" aria-pressed="true"></button>
+                <button type="button" class="btn" data-det-mode="t" aria-pressed="false"></button>
+              </div>
+              <label for="det-q" data-det-q-label></label>
+              <input id="det-q" data-det-q type="text" maxlength="200" spellcheck="false" lang="pt-BR" enterkeyhint="send" />
+              <label for="det-t" data-det-t-label hidden></label>
+              <textarea id="det-t" data-det-t maxlength="800" rows="3" spellcheck="false" lang="pt-BR" hidden></textarea>
+              <button type="submit" class="btn btn--primary" data-det-send></button>
+            </form>
+            <div class="det__tools" data-det-tools hidden>
+              <span class="det__count" data-det-count></span>
+              <button type="button" class="btn" data-det-rules-btn aria-controls="det-rules">{d.rules}</button>
+              <button type="button" class="btn" data-det-quit></button>
+            </div>
+          </div>
+          <span class="dp__roll" aria-hidden="true"></span>
+        </div>
+      </div>
+
+      <div class="dp__rail">
+        <section class="dp__block" aria-labelledby="dp-you">
+          <h2 class="dp__h" id="dp-you">{p.you}</h2>
+          <dl class="dp__meters">
+            <div><dt>{p.questions}</dt><dd data-det-meter="q">{empty}</dd></div>
+            <div><dt>{p.theories}</dt><dd data-det-meter="t">{empty}</dd></div>
+            <div><dt>{p.best}</dt><dd data-det-best>{empty}</dd></div>
+          </dl>
+        </section>
+        <section class="dp__block" aria-labelledby="dp-rank">
+          <h2 class="dp__h" id="dp-rank">{p.rank}</h2>
+          <div class="dp__rank" data-det-rank-live aria-live="polite"><p class="dp__muted">...</p></div>
+        </section>
+        <section class="dp__block dp__rules" id="det-rules" data-det-rules tabindex="-1" aria-labelledby="dp-how">
+          <h2 class="dp__h" id="dp-how">{d.howTitle}</h2>
+          <ol class="det__steps">{d.steps.map((s) => <li>{s}</li>)}</ol>
+          <h2 class="dp__h">{d.answersTitle}</h2>
+          <ul class="det__answers">
+            {d.answers.map((a, i) => <li><span class={`det__ans det__ans--${tone[i]}`}>{a.label}</span> <span>{a.text}</span></li>)}
+          </ul>
+          <p class="det__note">{d.note}</p>
+        </section>
+        <section class="dp__block" aria-labelledby="dp-master">
+          <h2 class="dp__h" id="dp-master">{p.master}</h2>
+          <dl class="det-feature__specs dp__specs">
+            {d.specs.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}
+          </dl>
+        </section>
+      </div>
+    </div>
+  </main>
+  <StatusBar t={t} lang={lang} page="detective" />
+</Base>
+<script>
+  import '../scripts/detective-page.ts';
+</script>

@@ -20,6 +20,13 @@ export const LANGS: {
   { code: 'pt', path: '/pt/', hreflang: 'pt-BR', ogLocale: 'pt_BR', label: 'PT', name: 'Português', pick: 'escolha o idioma', aria: 'Ler em português' },
   { code: 'ja', path: '/ja/', hreflang: 'ja', ogLocale: 'ja_JP', label: 'JA', name: '日本語', pick: '言語を選択', aria: '日本語で読む' },
 ];
+/** páginas do site e o caminho de cada uma por idioma (alternados, barra, tela de idioma, sitemap) */
+export const PATHS = {
+  home: { en: '/', pt: '/pt/', ja: '/ja/' },
+  detective: { en: '/detective/', pt: '/pt/detetive/', ja: '/ja/detective/' },
+} as const satisfies Record<string, Record<Lang, string>>;
+export type PageId = keyof typeof PATHS;
+
 export type Link = { label: string; href: string | null; text?: string };
 
 export interface Project {
@@ -99,6 +106,25 @@ export interface Dict {
     play: string;
     resume: string;
     rules: string;
+    /** página própria do jogo (/detective/, /pt/detetive/, /ja/detective/) */
+    page: {
+      title: string;
+      description: string;
+      /** link da landing para a página */
+      open: string;
+      back: string;
+      ready: string;
+      /** comando decorativo no topo do monitor */
+      boot: string;
+      you: string;
+      questions: string;
+      theories: string;
+      best: string;
+      rank: string;
+      master: string;
+      /** palavras apagadas na parede (decoração, reveladas pela lanterna) */
+      wall: string[];
+    };
   };
   footer: { built: string; privacy: string; rights: string };
   /** nome dos idiomas na barra (aria do grupo) */
@@ -378,6 +404,22 @@ const en: Dict = {
     play: 'play',
     resume: 'continue',
     rules: 'rules',
+    page: {
+      title: 'Daily detective case · Kelve Cartaxo',
+      description:
+        'A new mystery every day. A small AI model I fine-tuned keeps the secret and only answers yes, no or irrelevant. Find out what happened.',
+      open: 'open the game page',
+      back: 'back to the portfolio',
+      ready: 'the game master is ready.',
+      boot: './interrogate --today',
+      you: 'your case',
+      questions: 'questions',
+      theories: 'theories',
+      best: 'best theory',
+      rank: "today's leaderboard",
+      master: 'the game master',
+      wall: ['clue', 'alibi', 'motive', 'witness', 'why?', 'yes', 'no', 'irrelevant', 'who?', 'when?', 'where?'],
+    },
   },
   footer: {
     built: 'Built with Astro and GSAP.',
@@ -554,6 +596,22 @@ const pt: Dict = {
     play: 'jogar',
     resume: 'continuar',
     rules: 'regras',
+    page: {
+      title: 'Caso do dia, jogo do detetive · Kelve Cartaxo',
+      description:
+        'Um mistério novo por dia. Um modelo pequeno de IA que eu ajustei guarda o segredo e só responde sim, não ou irrelevante. Descubra o que aconteceu.',
+      open: 'abrir a página do jogo',
+      back: 'voltar ao portfólio',
+      ready: 'o mestre está pronto.',
+      boot: './interrogar --hoje',
+      you: 'seu caso',
+      questions: 'perguntas',
+      theories: 'teorias',
+      best: 'melhor teoria',
+      rank: 'ranking de hoje',
+      master: 'o mestre',
+      wall: ['pista', 'álibi', 'motivo', 'testemunha', 'por quê?', 'sim', 'não', 'irrelevante', 'quem?', 'quando?', 'onde?'],
+    },
   },
   footer: {
     built: 'Feito com Astro e GSAP.',
@@ -730,6 +788,22 @@ const ja: Dict = {
     play: 'プレイ',
     resume: '続ける',
     rules: 'ルール',
+    page: {
+      title: '今日の事件・探偵ゲーム · Kelve Cartaxo',
+      description:
+        '毎日新しいミステリー。私がファインチューニングした小さなAIモデルが秘密を守り、「はい」「いいえ」「関係ない」だけで答えます。何が起きたのか突き止めよう。',
+      open: 'ゲーム専用ページを開く',
+      back: 'ポートフォリオに戻る',
+      ready: 'ゲームマスターの準備ができました。',
+      boot: './interrogate --today',
+      you: 'あなたの事件',
+      questions: '質問',
+      theories: '推理',
+      best: '最高の推理',
+      rank: '今日のランキング',
+      master: 'ゲームマスター',
+      wall: ['手がかり', 'アリバイ', '動機', '証人', 'なぜ？', 'はい', 'いいえ', '関係ない', '誰？', 'いつ？', 'どこ？'],
+    },
   },
   footer: {
     built: 'Astro と GSAP で制作。',
